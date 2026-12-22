@@ -54,6 +54,11 @@
                             wire:confirm="{{ $grant->auto_approve ? 'Ask for your approval again?' : 'Let this application create, configure, start and stop servers, change files, create databases and backups, and install or update plugins WITHOUT asking you? Deleting, reinstalling, killing and console commands still ask.' }}">
                             {{ $grant->auto_approve ? 'Automatic approval: ON' : 'Approve automatically' }}</x-filament::button>
                     @endif
+                    @if ($grant->user_id === user()->id)
+                        <x-filament::button size="sm" :color="$grant->accept_eula ? 'warning' : 'gray'" wire:click="toggleEula({{ $grant->id }})"
+                            wire:confirm="{{ $grant->accept_eula ? 'Stop telling this application you accept the Minecraft EULA?' : 'Do you accept the Minecraft EULA (https://aka.ms/MinecraftEULA)? This application will then set eula=true on the Minecraft servers it creates for you.' }}">
+                            {{ $grant->accept_eula ? 'Minecraft EULA: accepted' : 'Accept Minecraft EULA' }}</x-filament::button>
+                    @endif
                     <x-filament::button color="danger" size="sm" wire:click="revoke({{ $grant->id }})" wire:confirm="Revoke this application now?">Revoke</x-filament::button>
                     </div>
                 </div>

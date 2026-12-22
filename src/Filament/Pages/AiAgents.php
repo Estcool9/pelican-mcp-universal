@@ -94,6 +94,13 @@ class AiAgents extends Page
         $grant->forceFill(['auto_approve' => !$grant->auto_approve])->save();
     }
 
+    public function toggleEula(int $id): void
+    {
+        // A licence is accepted by the person it binds, so only the owner of the connection.
+        $grant = Grant::where('user_id', user()->id)->findOrFail($id);
+        $grant->forceFill(['accept_eula' => !$grant->accept_eula])->save();
+    }
+
     public function undo(int $id): void
     {
         $log = ActivityLog::where('event', 'like', 'mcp-bridge:%')
