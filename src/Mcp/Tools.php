@@ -168,7 +168,9 @@ class Tools
 
             // A server the app created is one it may follow.
             if ($adapter->id === 'core' && $action === 'create') {
-                $grant->forceFill(['servers' => [...$grant->servers, $out['result']['uuid']]])->save();
+                if (!$grant->allServers()) {
+                    $grant->forceFill(['servers' => [...$grant->servers, $out['result']['uuid']]])->save();
+                }
                 unset($out['result']['uuid']);
             }
 
@@ -237,7 +239,10 @@ class Tools
     /** Servers the user chose for this app and can still access. */
     private function servers(Grant $grant, User $user): \Illuminate\Database\Eloquent\Builder
     {
-        return $user->accessibleServers()->whereIn('servers.uuid', $grant->servers)->orderBy('servers.name');
+        // The user's own access still applies, whatever was granted.
+        return $user->accessibleServers()
+            ->when(!$grant->allServers(), fn ($query) => $query->whereIn('servers.uuid', $grant->servers))
+            ->orderBy('servers.name');
     }
 
     private function server(Grant $grant, User $user, mixed $id): Server
