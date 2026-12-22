@@ -15,7 +15,7 @@
     "build": "bun build src/index.ts --target=node --outfile=dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test test/unit.test.ts",
-    "test:e2e": "bun test test/e2e.test.ts --timeout 120000"
+    "test:e2e": "bun test test/paired.e2e.test.ts --timeout 120000 && bun test test/e2e.test.ts --timeout 120000"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
