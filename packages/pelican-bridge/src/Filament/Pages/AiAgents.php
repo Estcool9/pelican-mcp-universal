@@ -27,6 +27,8 @@ class AiAgents extends Page
 
     public bool $enabled = false;
 
+    public bool $overLimit = false;
+
     /** @var string[] */
     public array $actions = [];
 
@@ -37,6 +39,7 @@ class AiAgents extends Page
     {
         $this->enabled = Settings::enabled();
         $this->actions = Settings::actions();
+        $this->overLimit = Settings::overLimit();
         $this->reads = array_values(array_diff($this->known(false), Settings::blocked()));
     }
 
@@ -50,7 +53,7 @@ class AiAgents extends Page
         $this->actions = array_values(array_intersect($known, $this->actions));
 
         $this->reads = array_values(array_intersect($this->known(false), $this->reads));
-        Settings::save($this->enabled, [...$hidden, ...$this->actions], array_values(array_diff($this->known(false), $this->reads)));
+        Settings::save($this->enabled, [...$hidden, ...$this->actions], array_values(array_diff($this->known(false), $this->reads)), $this->overLimit);
         Notification::make()->title('Saved')->success()->send();
     }
 
