@@ -43,10 +43,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Modrinth 1.1.3, Subdomains 1.3.0, User Creatable Servers 1.1.2
-          - { panel: v1.0.0-rc.4, base: 0ff3ec6186124671e15c8f1bf555d9d7bcacd830, modrinth: bfe772fd753759e67635f395564c80a1def32c53 }
-          # Modrinth 1.1.3, Subdomains 1.4.1, User Creatable Servers 1.2.0
-          - { panel: v1.0.0-rc.5, base: bfe772fd753759e67635f395564c80a1def32c53, modrinth: bfe772fd753759e67635f395564c80a1def32c53 }
+          # Current homelab baseline: Panel rc.4 with the latest installed plugin versions.
+          - { panel: v1.0.0-rc.4, base: 0ff3ec6186124671e15c8f1bf555d9d7bcacd830, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
+          # Newer Panel baseline with the same current plugin versions.
+          - { panel: v1.0.0-rc.5, base: bfe772fd753759e67635f395564c80a1def32c53, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
         working-directory: .e2e/panel
       - run: |
           git checkout -q ${{ matrix.base }}
-          git checkout ${{ matrix.modrinth }} -- minecraft-modrinth
+          git checkout ${{ matrix.plugin_ref }} -- minecraft-modrinth subdomains user-creatable-servers
           git -c user.name=ci -c user.email=ci@localhost commit -qm combo --allow-empty
         working-directory: .e2e/plugins
       - run: bun install --frozen-lockfile

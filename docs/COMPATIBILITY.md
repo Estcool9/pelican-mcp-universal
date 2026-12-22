@@ -1,14 +1,19 @@
 # Compatibility
 
-Tested end to end (real Panel and plugin code on SQLite, fake Wings/Modrinth/Cloudflare):
+The end-to-end suite uses a disposable real Pelican Panel checkout and real plugin source, with fake Wings, Modrinth and Cloudflare services. It never uses the production Panel.
 
-| Panel | Modrinth | Subdomains | User Creatable Servers | Register |
-|---|---|---|---|---|
-| 1.0.0-rc.4 | 1.1.3 | 1.3.0 | 1.1.2 | 1.0.0 |
-| 1.0.0-rc.5 | 1.1.3 | 1.4.1 | 1.2.0 | 1.0.0 |
+| Panel | Modrinth | Egg Selector | Register | Subdomains | User Creatable Servers | E2E status |
+|---|---:|---:|---:|---:|---:|---|
+| 1.0.0-rc.4 | 1.1.3 | 1.0.3 | 1.0.0 | 1.3.0 | 1.1.2 | Passed on 2026-12-22 |
+| 1.0.0-rc.4 | 1.1.3 | 1.0.3 | 1.0.0 | 1.4.1 | 1.2.0 | Added to CI matrix; pending |
+| 1.0.0-rc.5 | 1.1.3 | 1.0.3 | 1.0.0 | 1.4.1 | 1.2.0 | Passed on 2026-12-22 |
 
-- Egg Selector is proprietary: tested against a stub only, information only.
-- Not tested: MySQL/MariaDB/PostgreSQL, real Wings, several real nodes, real Modrinth and Cloudflare, cached routes (`php artisan route:cache` makes the Bridge routes unavailable unless the cache is built with the plugin enabled), PHP 8.5.
-- Without third-party plugins the core tools work; the Bridge reports each plugin absent.
-- Not supported: Modrinth modpacks, changing a server's egg through Egg Selector, account creation. Modrinth results follow the server's own loader and game version.
-- Subdomain actions require the subuser `allocation.*` permissions.
+The rc.4 + latest-plugin row is the currently reported homelab combination and is tested separately; a successful rc.5 run does not imply rc.4 compatibility.
+
+- Egg Selector is proprietary: tested against a stub only; its integration is information-only.
+- Register integration is information-only; it does not create accounts or bypass registration policies.
+- Not tested: MySQL/MariaDB/PostgreSQL, real Wings, multiple real nodes, live Modrinth or Cloudflare services, cached routes, PHP 8.5.
+- Without third-party plugins, core tools work and the Bridge reports each plugin as absent.
+- Not supported: Modrinth modpacks, changing a server's Egg through Egg Selector, or creating accounts.
+- Modrinth compatibility follows each server's Egg tags, loader, project type and Minecraft version.
+- Subdomain actions require the relevant subuser allocation permissions and administrator policy.
