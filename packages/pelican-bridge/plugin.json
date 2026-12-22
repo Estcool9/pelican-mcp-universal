@@ -3,7 +3,7 @@
     "name": "MCP Bridge",
     "author": "Estcool9",
     "version": "0.6.1",
-    "description": "MCP server built into your Panel: connect Claude, ChatGPT or another AI agent with OAuth. Read-only by default, every change approved by a human.",
+    "description": "MCP server built into your Panel: connect Claude, ChatGPT or another AI agent with OAuth. Read-only by default; changes need your approval unless you turn on automatic approval.",
     "category": "plugin",
     "url": "https://github.com/Estcool9/pelican-mcp-universal",
     "update_url": "https://pelican.dev/plugins/mcp-bridge/update.json",

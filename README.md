@@ -1,6 +1,6 @@
 # Pelican MCP Universal
 
-Let an AI agent (Claude, ChatGPT, any MCP client) look after your [Pelican](https://pelican.dev) Panel: **read-only by default**, every change approved by a human.
+Let an AI agent (Claude, ChatGPT, any MCP client) look after your [Pelican](https://pelican.dev) Panel: **read-only by default**, changes approved by a human unless you turn on automatic approval.
 
 ## Install: one plugin
 
@@ -11,7 +11,7 @@ Import **MCP Bridge** in Admin > Plugins, enable MCP on its **AI agents (MCP)** 
 | [`packages/pelican-bridge`](packages/pelican-bridge) | "MCP Bridge", the Pelican plugin with the built-in MCP server | GPL-3.0 |
 | [`packages/mcp-server`](packages/mcp-server) | Optional standalone MCP server (stdio or HTTP) using a Client API key | MIT |
 
-With the plugin alone an agent can diagnose, read and change files, use the game console, control, configure, create and delete servers, within your Panel permissions and with your approval for every change. Status: 0.6.0. The Bridge is **not yet published on the Pelican Hub**.
+With the plugin alone an agent can diagnose, read and change files, use the game console, control, configure, create and delete servers, within your Panel permissions and with your approval for every change unless you turn on automatic approval. Status: 0.6.1. The Bridge is **not yet published on the Pelican Hub**.
 
 The rest of this page is about the **optional standalone server**.
 
