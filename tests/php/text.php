@@ -22,6 +22,10 @@ namespace {
     assert(Text::path('/') === '');
     assert(Text::path('..a/b..') === '..a/b..');
 
+    $open = "secret: ''\nsecret: '{{shared_secret}}'\npassword: {{db_password:s1_a}}";
+    assert(Text::redact($open) === $open);
+    assert(Text::redact("secret: '{{shared_secret}}' fake-tail\npassword: fake-not-a-secret") === "secret: [redacted]\npassword: [redacted]");
+
     $masked = Text::redact("rcon.password=abc def\napi-key: \"zzz\"\nmotd=hello\njdbc://u:p4ss@db\nAuthorization: Bearer abcdefghijklmnop\nseen topsecret99", ['topsecret99']);
     foreach (['abc def', 'zzz', 'p4ss', 'abcdefghijklmnop', 'topsecret99'] as $secret) {
         assert(!str_contains($masked, $secret), $secret);

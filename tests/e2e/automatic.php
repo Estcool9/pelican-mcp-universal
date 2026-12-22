@@ -4,6 +4,8 @@
 // and a file change can be undone from the history. Run by run.sh.
 
 use App\Models\ActivityLog;
+use App\Models\Database;
+use App\Models\DatabaseHost;
 use App\Models\Server;
 use App\Models\User;
 use App\Repositories\Daemon\DaemonFileRepository;
@@ -52,6 +54,27 @@ try {
     $check(str_contains($page, 'Automatic approval: ON') && str_contains($page, 'wire:click="undo(' . $log->id . ')"'), 'the page does not show the switch and Undo');
     (new AiAgents())->undo($log->id);
     $check($files->getContent('auto.txt') === "before\n", 'undo did not restore the file');
+
+    // Secrets: written by placeholder, never read back.
+    $host = DatabaseHost::create(['name' => 'e2e', 'host' => '127.0.0.1', 'port' => 3306, 'username' => 'e2e', 'password' => 'fake-host-not-a-secret']);
+    $database = (new Database())->forceFill(['server_id' => $server->id, 'database_host_id' => $host->id, 'database' => "s{$server->id}_shared", 'username' => 'u_e2e', 'password' => 'fake-db-not-a-secret', 'remote' => '%']);
+    $database->save();
+    $shared = Core::sharedSecret($server);
+    $written = $run('file_write', ['path' => 'net.yml', 'content' => "note: {{db_password:s{$server->id}_shared}}\nsecret: '{{shared_secret}}'\n"]);
+    $check(isset($written['result']), 'the placeholders were not written');
+    $check($files->getContent('net.yml') === "note: fake-db-not-a-secret\nsecret: '$shared'\n", 'the Panel did not fill the placeholders');
+    $seen = json_encode($gateway->run(app(Core::class), 'read', ['path' => 'net.yml'], $user, $server, null, $grant->id));
+    $check(!str_contains($seen, 'fake-db-not-a-secret') && !str_contains($seen, $shared), 'a secret was read back');
+    $run('file_write', ['path' => 'forwarding.secret', 'content' => 'fake-old-not-a-secret']);
+    $diff = json_encode($run('file_write', ['path' => 'forwarding.secret', 'content' => '{{shared_secret}}']));
+    $check(!str_contains($diff, 'fake-old') && !str_contains($diff, $shared), 'a .secret file showed its content');
+    try {
+        $run('file_write', ['path' => 'x.yml', 'content' => '{{db_password:s999_none}}']);
+        $check(false, 'an unknown database was accepted');
+    } catch (Estcool9\McpBridge\Refused) {
+    }
+    $database->delete();
+    $host->delete();
     echo "automatic ok\n";
 } finally {
     $client->delete();
