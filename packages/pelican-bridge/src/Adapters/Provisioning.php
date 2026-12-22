@@ -234,7 +234,7 @@ class Provisioning
         $data = [
             'name' => $params['name'], 'owner_id' => $user->id, 'egg_id' => $egg->id, 'allocation_id' => $allocation->id,
             'memory' => $memory, 'disk' => $disk, 'cpu' => $cpu, 'swap' => 0, 'io' => 500, 'oom_killer' => false,
-            'environment' => $environment, 'database_limit' => 0, 'allocation_limit' => 0, 'backup_limit' => 2,
+            'environment' => $environment, 'database_limit' => 3, 'allocation_limit' => 0, 'backup_limit' => 2,
             'skip_scripts' => false, 'start_on_completion' => (bool) ($params['start'] ?? false),
         ] + ($image ? ['image' => $image] : []);
 

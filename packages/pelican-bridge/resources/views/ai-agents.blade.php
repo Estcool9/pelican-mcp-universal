@@ -51,7 +51,7 @@
                     <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end">
                     @if ($grant->user_id === user()->id)
                         <x-filament::button size="sm" :color="$grant->auto_approve ? 'warning' : 'gray'" wire:click="toggleAuto({{ $grant->id }})"
-                            wire:confirm="{{ $grant->auto_approve ? 'Ask for your approval again?' : 'Let this application create, start, stop and restart servers, change files, and install plugins WITHOUT asking you? Deleting, reinstalling, killing and console commands still ask.' }}">
+                            wire:confirm="{{ $grant->auto_approve ? 'Ask for your approval again?' : 'Let this application create, configure, start and stop servers, change files, create databases and backups, and install or update plugins WITHOUT asking you? Deleting, reinstalling, killing and console commands still ask.' }}">
                             {{ $grant->auto_approve ? 'Automatic approval: ON' : 'Approve automatically' }}</x-filament::button>
                     @endif
                     <x-filament::button color="danger" size="sm" wire:click="revoke({{ $grant->id }})" wire:confirm="Revoke this application now?">Revoke</x-filament::button>
