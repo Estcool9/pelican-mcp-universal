@@ -1,7 +1,7 @@
 services:
   pelican-mcp:
     build: .
-    image: pelican-mcp-universal:0.2.1
+    image: pelican-mcp-universal:0.3.0
     env_file: .env
     ports:
       - "127.0.0.1:3000:3000" # put a TLS reverse proxy in front before exposing it

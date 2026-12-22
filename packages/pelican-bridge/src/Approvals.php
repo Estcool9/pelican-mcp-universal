@@ -2,6 +2,7 @@
 
 namespace Estcool9\McpBridge;
 
+use Estcool9\McpBridge\Models\Grant;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -16,7 +17,7 @@ class Approvals
      * @param  array<string, mixed>  $preview
      * @return array<string, mixed>
      */
-    public function create(int $userId, ?string $server, string $action, array $params, array $resolved, array $preview): array
+    public function create(int $userId, ?string $server, string $action, array $params, array $resolved, array $preview, ?int $agent = null, ?string $agentName = null): array
     {
         if (count($this->forUser($userId)) >= self::MAX_PENDING) {
             throw new Refused('Too many pending approvals. Approve or deny some first.', 429);
@@ -27,6 +28,8 @@ class Approvals
             'user_id' => $userId,
             'server' => $server,
             'action' => $action,
+            'agent' => $agent,
+            'agent_name' => $agentName,
             'hash' => $this->hash($action, $server, $params),
             'params' => $resolved,
             'preview' => $preview,
@@ -63,7 +66,9 @@ class Approvals
     {
         $found = [];
         foreach (Cache::get("mcp-bridge:index:$userId", []) as $id) {
-            if (is_array($approval = Cache::get("mcp-bridge:approval:$id"))) {
+            $approval = Cache::get("mcp-bridge:approval:$id");
+            // A revoked application's requests disappear with it.
+            if (is_array($approval) && (($approval['agent'] ?? null) === null || Grant::whereKey($approval['agent'])->exists())) {
                 $found[$id] = $approval;
             }
         }
@@ -88,12 +93,12 @@ class Approvals
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
      */
-    public function consume(string $id, int $userId, ?string $server, string $action, array $params): array
+    public function consume(string $id, int $userId, ?string $server, string $action, array $params, ?int $agent = null): array
     {
-        return Cache::lock("mcp-bridge:lock:$id", 10)->block(3, function () use ($id, $userId, $server, $action, $params) {
+        return Cache::lock("mcp-bridge:lock:$id", 10)->block(3, function () use ($id, $userId, $server, $action, $params, $agent) {
             $approval = $this->find($id, $userId);
 
-            if (!hash_equals($approval['hash'], $this->hash($action, $server, $params))) {
+            if (($approval['agent'] ?? null) !== $agent || !hash_equals($approval['hash'], $this->hash($action, $server, $params))) {
                 throw new Refused('This approval was granted for a different operation.', 409);
             }
             if ($approval['status'] !== 'approved') {

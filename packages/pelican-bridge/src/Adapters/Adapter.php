@@ -51,6 +51,11 @@ abstract class Adapter
      */
     abstract public function run(string $action, array $params, User $user, ?Server $server): array;
 
+    public function label(): string
+    {
+        return Plugin::find($this->pluginId)?->name ?? 'Pelican';
+    }
+
     public function pluginVersion(): ?string
     {
         return Plugin::find($this->pluginId)?->version;
