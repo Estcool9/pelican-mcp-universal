@@ -11,6 +11,8 @@ An MCP server built into your Pelican Panel. Connect Claude, ChatGPT or another 
    - ChatGPT (web): chatgpt.com/plugins > add a custom MCP server.
    - Claude Code: `claude mcp add --transport http pelican https://<your panel>/mcp`
 4. Your browser opens: sign in to Pelican, choose the servers (or all of them, including future ones) and permissions, authorize. An administrator can also allow agents to create servers past a node's declared limits (off by default).
+
+Under **AI agents**, you can turn on automatic approval for one application (off by default). It covers creating, starting, stopping and restarting servers, changing files and installing plugins. Everything else, including deleting, renaming, reinstalling, killing and console commands still ask. The history offers **Undo** for file changes.
 5. When the agent asks for a change, approve or deny it on the same **AI agents (MCP)** page.
 
 The page warns you if something is wrong (HTTP instead of HTTPS, reverse proxy not trusted, plugin tables missing). Behind a reverse proxy, add it under Admin > Settings > Trusted proxies.
