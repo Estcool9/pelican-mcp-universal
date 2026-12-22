@@ -12,7 +12,11 @@
                             @if ($approval['server']) on <strong>{{ $names[$approval['server']] ?? $approval['server'] }}</strong> @endif
                             @if (!empty($approval['agent_name'])) · asked by {{ $approval['agent_name'] }} @endif
                             · expires {{ \Carbon\Carbon::parse($approval['expires_at'])->diffForHumans() }}</p>
-                        <pre style="white-space:pre-wrap;word-break:break-word;max-height:16rem;overflow:auto;margin:.5rem 0;font-size:.85rem">{{ json_encode($approval['preview'] ?: $approval['params'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                        @php($shown = $approval['preview'] ?: $approval['params'])
+                        <pre style="white-space:pre-wrap;word-break:break-word;max-height:16rem;overflow:auto;margin:.5rem 0;font-size:.85rem">{{ json_encode(\Illuminate\Support\Arr::except($shown, ['diff']), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                        @if (!empty($shown['diff']))
+                            <pre style="max-height:24rem;overflow:auto;margin:.5rem 0;padding:.5rem;border:1px solid #8884;border-radius:8px;font-size:.85rem">@foreach (explode("\n", $shown['diff']) as $line)<span style="display:block;white-space:pre-wrap;{{ str_starts_with($line, '+') ? 'color:#22c55e' : (str_starts_with($line, '-') ? 'color:#ef4444' : 'opacity:.7') }}">{{ $line === '' ? ' ' : $line }}</span>@endforeach</pre>
+                        @endif
                         <div style="display:flex;gap:.5rem">
                             <x-filament::button wire:click="decide('{{ $approval['id'] }}', true)">Approve once</x-filament::button>
                             <x-filament::button color="gray" wire:click="decide('{{ $approval['id'] }}', false)">Deny</x-filament::button>
@@ -30,6 +34,7 @@
                     <x-filament::button size="sm" icon="tabler-copy" x-on:click="navigator.clipboard.writeText(@js($url)); copied = true"><span x-text="copied ? 'Copied' : 'Copy address'">Copy address</span></x-filament::button>
                 </div>
                 <p style="opacity:.7">Claude: Customize › Connectors › add a custom connector. ChatGPT (web): chatgpt.com/plugins › add a custom MCP server. Both connect from their own cloud, so this address must be reachable from the Internet. Claude Code: <code>claude mcp add --transport http pelican {{ $url }}</code></p>
+                <p style="opacity:.7;margin-top:.5rem">You can give access to: {{ $mine->join(', ') ?: 'no server yet' }}.</p>
             @else
                 <p>MCP is turned off. {{ $admin ? 'Turn it on below.' : 'Ask your administrator to turn it on.' }}</p>
             @endif
@@ -50,18 +55,29 @@
             @endforelse
         </x-filament::section>
 
+        <x-filament::section icon="tabler-history" heading="History" description="The last changes agents made after an approval." collapsible>
+            @forelse ($history as $entry)
+                <p wire:key="log-{{ $entry->id }}" style="padding:.25rem 0;font-size:.9rem">{{ $entry->timestamp->diffForHumans() }} · <strong>{{ \Illuminate\Support\Str::after($entry->event, 'mcp-bridge:') }}</strong> @if ($admin) · {{ $entry->actor?->username }} @endif</p>
+            @empty
+                <p>Nothing yet.</p>
+            @endforelse
+        </x-filament::section>
+
         @if ($admin)
-            <x-filament::section icon="tabler-settings" heading="Settings (administrator)" description="Reading is what agents get by default. Tick the changes they may ask for: each one still needs a human approval.">
+            <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one still needs a human approval.">
                 <label style="display:flex;gap:.6rem;align-items:center;font-weight:600">
                     <x-filament::input.checkbox wire:model="enabled" /> Enable MCP for this Panel
                 </label>
-                @foreach ($adapters as $adapter)
-                    <div style="margin-top:1rem">
-                        <p style="display:flex;gap:.5rem;align-items:center"><strong>{{ $adapter['label'] }}</strong>
-                            <x-filament::badge :color="$adapter['status'] === 'ready' ? 'success' : ($adapter['status'] === 'absent' ? 'gray' : 'warning')">{{ $adapter['status'] === 'untested' ? 'untested version: read only' : $adapter['status'] }}</x-filament::badge></p>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.35rem 1.5rem;margin-top:.35rem">
-                            @foreach ($adapter['writes'] as $key => $description)
-                                <label style="display:flex;gap:.6rem;align-items:center"><x-filament::input.checkbox wire:model="actions" value="{{ $key }}" /> {{ $description }}</label>
+                @foreach ($groups as $label => $group)
+                    <div wire:key="group-{{ $label }}" style="margin-top:1rem">
+                        <p style="display:flex;gap:.5rem;align-items:center"><strong>{{ $label }}</strong>
+                            @if ($group['status'] !== 'ready')<x-filament::badge :color="$group['status'] === 'absent' ? 'gray' : 'warning'">{{ $group['status'] === 'untested' ? 'untested version: read only' : $group['status'] }}</x-filament::badge>@endif</p>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:.35rem 1.5rem;margin-top:.35rem">
+                            @foreach ($group['reads'] as $key => $description)
+                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox wire:model="reads" value="{{ $key }}" /> <span>{{ $description }} <span style="opacity:.6">(read)</span></span></label>
+                            @endforeach
+                            @foreach ($group['writes'] as $key => $description)
+                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox wire:model="actions" value="{{ $key }}" /> <span>{{ $description }} <span style="color:#f59e0b">(change)</span></span></label>
                             @endforeach
                         </div>
                     </div>

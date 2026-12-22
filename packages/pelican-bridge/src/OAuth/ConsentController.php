@@ -113,12 +113,12 @@ class ConsentController extends Controller
             $actions = [];
             foreach (in_array($status, ['ready', 'untested'], true) ? $adapter->actions() : [] as $name => $action) {
                 $write = $action['write'] ?? false;
-                if (!$write || ($status === 'ready' && Policy::allows("{$adapter->id}.$name"))) {
-                    $actions["{$adapter->id}.$name"] = ['description' => $action['description'], 'write' => $write];
+                if ($write ? $status === 'ready' && Policy::allows("{$adapter->id}.$name") : Policy::allowsRead("{$adapter->id}.$name")) {
+                    $actions[$action['group'] ?? $adapter->label()]["{$adapter->id}.$name"] = ['description' => $action['description'], 'write' => $write];
                 }
             }
-            if ($actions) {
-                $groups[$adapter->id] = ['label' => $adapter->label(), 'actions' => $actions];
+            foreach ($actions as $label => $set) {
+                $groups["{$adapter->id}:$label"] = ['label' => $label, 'actions' => $set];
             }
         }
 

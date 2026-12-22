@@ -6,12 +6,18 @@ The end-to-end suite uses a disposable real Pelican Panel checkout and real plug
 
 Checked on 2026-12-22, Panel 1.0.0 behind nginx with a self-signed certificate on a `.test` host, real Wings:
 
+Client rows were run with 0.3.0; they have not been repeated with the 0.4.0 tools.
+
 | Client | Result |
 |---|---|
 | Claude Code 2.1.355 | OAuth sign-in and connection verified. No tool call: the test machine had no model account |
 | MCP Inspector 2.20.0 | Sign-in, tool list, reads, approval, real backup created by Wings, replay refused |
 | Official TypeScript SDKs (2025 and 2026-07-28 protocol) | Automated in CI |
 | claude.ai, Claude Desktop, ChatGPT | **Not tested** (they need a publicly reachable Panel) |
+
+## Real Wings
+
+`tests/real-wings/scenario.py` drives the built-in server against a real Panel and Wings with a throwaway egg: creation, installation, diagnosis of a provoked fault, console, file changes and trash, traversal and symlink attempts, limits, backup, failed reinstall, silent Wings, deletion, history and revocation. 52/52 on Panel 1.0.0, 2026-12-22. Not run on rc.4 or rc.5 (those have the fake-Wings suite only).
 
 ## Panel and plugin versions
 
@@ -28,7 +34,7 @@ The rc.4 + latest-plugin row is the currently reported homelab combination and i
 
 - Egg Selector is proprietary: tested against a stub only; its integration is information-only.
 - Register integration is information-only; it does not create accounts or bypass registration policies.
-- Not tested: MySQL/MariaDB/PostgreSQL, real Wings in the automated suite (manual backup check only),  multiple real nodes, live Modrinth or Cloudflare services, cached routes, PHP 8.5.
+- Not tested: MySQL/MariaDB/PostgreSQL, real Wings in the automated suite (see below), multiple real nodes, live Modrinth or Cloudflare services, cached routes, PHP 8.5.
 - Without third-party plugins, core tools work and the Bridge reports each plugin as absent.
 - Not supported: Modrinth modpacks, changing a server's Egg through Egg Selector, or creating accounts.
 - Modrinth compatibility follows each server's Egg tags, loader, project type and Minecraft version.

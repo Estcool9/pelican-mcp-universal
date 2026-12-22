@@ -2,6 +2,7 @@
 
 namespace Estcool9\McpBridge\Mcp;
 
+use App\Exceptions\DisplayException;
 use App\Exceptions\Http\Server\ServerStateConflictException;
 use App\Models\Server;
 use App\Models\User;
@@ -11,6 +12,7 @@ use Estcool9\McpBridge\Models\Grant;
 use Estcool9\McpBridge\OAuth\Urls;
 use Estcool9\McpBridge\Policy;
 use Estcool9\McpBridge\Refused;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -26,33 +28,81 @@ class Tools
     public function definitions(Grant $grant, User $user): array
     {
         $tools = [
-            $this->tool('discover_capabilities', 'Servers you may use, plugin status and allowed actions. Call this first.', [], false),
+            $this->tool('discover_capabilities', 'List the servers you may use (search by name or id, 50 per page) and the state of plugins. Call this first.', ['search' => ['type' => 'string'], 'page' => ['type' => 'integer']], false),
         ];
         foreach ($this->available($grant, $user) as $adapterId => [$adapter, $actions]) {
-            foreach ([false, true] as $write) {
-                $set = array_filter($actions, fn ($a) => ($a['write'] ?? false) === $write);
-                if (!$set) {
-                    continue;
-                }
-                $help = implode('; ', array_map(fn ($name, $a) => "$name(" . implode(', ', array_map(fn ($p, $rule) => $p . (str_starts_with($rule[0], 'required') ? '' : '?') . " = {$rule[1]}", array_keys($a['params'] ?? []), $a['params'] ?? [])) . "): {$a['description']}", array_keys($set), $set));
+            array_push($tools, ...($adapterId === 'core' ? $this->namedTools($actions) : $this->groupedTools($adapter, $actions)));
+        }
 
-                $properties = ['action' => ['type' => 'string', 'enum' => array_keys($set)]];
-                if ($adapter->scope === 'server') {
-                    $properties['server'] = ['type' => 'string', 'description' => 'Server id from discover_capabilities'];
-                }
-                $properties['params'] = ['type' => 'object', 'description' => 'Parameters of the action'];
-                if ($write) {
-                    $properties['approval_id'] = ['type' => 'string', 'description' => 'Only after the user approved the request in the Panel'];
-                }
+        return $tools;
+    }
 
-                $tools[] = $this->tool(
-                    "{$adapterId}_" . ($write ? 'change' : 'read'),
-                    $adapter->label() . ($write ? ' changes, each approved by the user in the Panel. ' : '. ') . $help,
-                    $properties,
-                    $write,
-                    $adapter->scope === 'server' ? ['action', 'server'] : ['action'],
-                );
+    /** The Panel's own tools: one per task, with flat, typed parameters. */
+    private function namedTools(array $actions): array
+    {
+        $tools = [];
+        foreach (collect($actions)->groupBy('tool', true) as $tool => $set) {
+            $set = $set->all();
+            $first = reset($set);
+            $write = $first['write'];
+            $verbs = array_filter(array_column($set, 'verb'));
+            $properties = [];
+            $required = [];
+            if (($first['scope'] ?? 'server') === 'server') {
+                $properties['server'] = ['type' => 'string', 'description' => 'Server id'];
+                $required[] = 'server';
             }
+            if ($verbs) {
+                $properties['action'] = ['type' => 'string', 'enum' => array_values($verbs)];
+                $required[] = 'action';
+            }
+            foreach ($first['params'] as $name => $param) {
+                $properties[$name] = ($param[2] ?? ['type' => match (true) {
+                    str_contains($param[0], 'integer') => 'integer',
+                    str_contains($param[0], 'boolean') => 'boolean',
+                    default => 'string',
+                }]) + ['description' => $param[1]];
+                if (str_starts_with($param[0], 'required')) {
+                    $required[] = $name;
+                }
+            }
+            if ($write) {
+                $properties['approval_id'] = ['type' => 'string', 'description' => 'Only after the user approved in the Panel'];
+            }
+            $description = $verbs ? 'Start, stop, restart or force stop the server, and report the state reached' : $first['description'];
+            $tools[] = $this->tool($tool, $description . ($write ? '. Needs approval.' : '.'), $properties, $write, $required);
+        }
+
+        return $tools;
+    }
+
+    /** Plugin adapters: a read tool and a change tool each, so a new plugin needs no code here. */
+    private function groupedTools(Adapter $adapter, array $actions): array
+    {
+        $tools = [];
+        foreach ([false, true] as $write) {
+            $set = array_filter($actions, fn ($a) => ($a['write'] ?? false) === $write);
+            if (!$set) {
+                continue;
+            }
+            $help = implode('; ', array_map(fn ($name, $a) => "$name(" . implode(', ', array_map(fn ($p, $rule) => $p . (str_starts_with($rule[0], 'required') ? '' : '?') . " = {$rule[1]}", array_keys($a['params'] ?? []), $a['params'] ?? [])) . "): {$a['description']}", array_keys($set), $set));
+
+            $properties = ['action' => ['type' => 'string', 'enum' => array_keys($set)]];
+            if ($adapter->scope === 'server') {
+                $properties['server'] = ['type' => 'string', 'description' => 'Server id from discover_capabilities'];
+            }
+            $properties['params'] = ['type' => 'object', 'description' => 'Parameters of the action'];
+            if ($write) {
+                $properties['approval_id'] = ['type' => 'string', 'description' => 'Only after the user approved the request in the Panel'];
+            }
+
+            $tools[] = $this->tool(
+                "{$adapter->id}_" . ($write ? 'change' : 'read'),
+                $adapter->label() . ($write ? ' changes, each approved by the user in the Panel. ' : '. ') . $help,
+                $properties,
+                $write,
+                $adapter->scope === 'server' ? ['action', 'server'] : ['action'],
+            );
         }
 
         return $tools;
@@ -66,26 +116,38 @@ class Tools
     {
         $available = $this->available($grant, $user);
         if ($name === 'discover_capabilities') {
-            return $this->reply($this->discover($grant, $user, $available));
+            return $this->reply($this->discover($grant, $user, $available, $arguments));
         }
-        if (!preg_match('/^([a-z_]+)_(read|change)$/', $name, $match) || !isset($available[$match[1]])) {
+
+        $action = null;
+        $core = array_filter($available['core'][1] ?? [], fn ($a) => $a['tool'] === $name);
+        if ($core) {
+            $adapter = $available['core'][0];
+            $verb = $arguments['action'] ?? null;
+            $action = isset(reset($core)['verb']) ? (is_string($verb) && isset($core[$verb]) ? $verb : '') : array_key_first($core);
+            $actions = $core;
+            $params = array_diff_key($arguments, ['server' => 1, 'approval_id' => 1] + (isset(reset($core)['verb']) ? ['action' => 1] : []));
+            $write = reset($core)['write'];
+        } elseif (preg_match('/^([a-z_]+)_(read|change)$/', $name, $match) && $match[1] !== 'core' && isset($available[$match[1]])) {
+            [$adapter, $actions] = $available[$match[1]];
+            $write = $match[2] === 'change';
+            $action = $arguments['action'] ?? null;
+            $params = $arguments['params'] ?? [];
+        } else {
             return null;
         }
-        [$adapter, $actions] = $available[$match[1]];
-        $write = $match[2] === 'change';
 
         try {
-            $action = $arguments['action'] ?? null;
             if (!is_string($action) || !isset($actions[$action]) || ($actions[$action]['write'] ?? false) !== $write) {
                 throw new Refused('This app is not allowed to run that action.', 403);
             }
-            $params = $arguments['params'] ?? [];
             if (!is_array($params)) {
                 throw new Refused('params must be an object.');
             }
 
-            $server = $adapter->scope === 'server' ? $this->server($grant, $user, $arguments['server'] ?? null) : null;
-            if ($server && "{$adapter->id}.$action" !== 'core.status') {
+            $scope = $actions[$action]['scope'] ?? $adapter->scope;
+            $server = $scope === 'server' ? $this->server($grant, $user, $arguments['server'] ?? null) : null;
+            if ($server && !($actions[$action]['any_state'] ?? false)) {
                 $server->validateCurrentState();
             }
 
@@ -103,7 +165,17 @@ class Tools
                 ]);
             }
 
+            // A server the app created is one it may follow.
+            if ($adapter->id === 'core' && $action === 'create') {
+                $grant->forceFill(['servers' => [...$grant->servers, $out['result']['uuid']]])->save();
+                unset($out['result']['uuid']);
+            }
+
             return $this->reply($out['result']);
+        } catch (ConnectionException) {
+            return $this->reply('The node (Wings) did not answer. Nothing can be assumed about the result: check the state before retrying.', true);
+        } catch (DisplayException $exception) {
+            return $this->reply($exception->getMessage(), true);
         } catch (Refused $exception) {
             return $this->reply($exception->getMessage(), true);
         } catch (ValidationException $exception) {
@@ -132,8 +204,9 @@ class Tools
                 $full = "{$adapter->id}.$name";
 
                 return in_array($full, $grant->actions, true)
-                    && (!($action['write'] ?? false) || ($status === 'ready' && Policy::allows($full)))
-                    && ($adapter->scope !== 'server' || $servers->contains(fn (Server $s) => $this->gateway->permitted($user, $action, $s)));
+                    && (($action['write'] ?? false) ? $status === 'ready' && Policy::allows($full) : Policy::allowsRead($full))
+                    && (!isset($action['user_can']) || $user->can($action['user_can']))
+                    && (($action['scope'] ?? $adapter->scope) !== 'server' || $servers->contains(fn (Server $s) => $this->gateway->permitted($user, $action, $s)));
             }, ARRAY_FILTER_USE_BOTH);
             if ($actions) {
                 $found[$adapter->id] = [$adapter, $actions];
@@ -143,19 +216,20 @@ class Tools
         return $found;
     }
 
-    private function discover(Grant $grant, User $user, array $available): array
+    private function discover(Grant $grant, User $user, array $available, array $arguments): array
     {
+        $search = is_string($arguments['search'] ?? null) ? mb_strtolower($arguments['search']) : '';
+        $page = max(1, (int) ($arguments['page'] ?? 1));
+        $servers = $this->servers($grant, $user)->get()->filter(fn (Server $s) => $search === '' || str_contains(mb_strtolower("$s->name $s->uuid_short $s->uuid"), $search))->values();
+
         return [
             'panel' => (string) config('app.name'),
             'panel_version' => config('app.version'),
             'approval_url' => Urls::base() . '/ai-agents',
-            'servers' => $this->servers($grant, $user)->get()->map(fn (Server $s) => ['id' => $s->uuid_short, 'name' => $s->name, 'suspended' => $s->isSuspended()])->all(),
-            'plugins' => collect($this->gateway->mcpAdapters())->map(fn (Adapter $a) => [
-                'id' => $a->id,
-                'name' => $a->label(),
-                'status' => $a->status(),
-                'allowed_actions' => array_keys($available[$a->id][1] ?? []),
-            ])->all(),
+            'servers' => $servers->forPage($page, 50)->map(fn (Server $s) => ['id' => $s->uuid_short, 'name' => $s->name] + ($s->status ? ['status' => $s->status->value] : []) + ($s->isSuspended() ? ['suspended' => true] : []))->values()->all(),
+            'servers_total' => $servers->count(),
+            // Core actions are the tools themselves; only plugins need their state spelled out.
+            'plugins' => collect($this->gateway->adapters())->map(fn (Adapter $a) => ['id' => $a->id, 'status' => $a->status()] + (isset($available[$a->id]) ? ['allowed' => array_keys($available[$a->id][1])] : []))->all(),
         ];
     }
 

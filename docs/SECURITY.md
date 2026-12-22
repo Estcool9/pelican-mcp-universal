@@ -6,6 +6,9 @@
 - OAuth sign-in in the Panel's own session, with its two-factor requirement. The user picks servers and actions per application.
 - Access tokens last 1 hour, refresh tokens rotate (30 days); only SHA-256 hashes are stored. Revoke is immediate.
 - Server, action and Panel permission are checked on every call. Approvals are bound to the application, account, server, operation and parameters; single use; 10 minutes.
+- Files go through Wings, which confines paths to the server folder. The plugin also refuses `..`, never reads or writes a symbolic link, keeps key files closed, caps sizes and masks values that look like secrets. Editing shows a diff, refuses if the file changed since, and keeps the previous version in `.mcp-backups`. Those copies count against the server's disk and are not cleaned automatically.
+- The only console is the game server's. Its commands can be powerful inside the game: each one is approved by a human.
+- Reading categories can be turned off by the administrator. Reads need no approval: whatever an application may read is sent to its AI provider.
 - Redirect URIs: HTTPS, loopback HTTP, or an app's own scheme. Registration and token endpoints are rate limited.
 - Client names are self-declared: the consent page shows where you will be sent back. Authorize only a sign-in you started.
 - An agent that can drive your logged-in browser could click "Approve once". Do not give it that.

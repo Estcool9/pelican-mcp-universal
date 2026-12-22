@@ -22,13 +22,22 @@ class Settings
             ?? array_values(array_filter(array_map('trim', explode(',', (string) config('mcp-bridge.actions')))));
     }
 
-    /** @param  string[]  $actions */
-    public static function save(bool $enabled, array $actions): void
+    /** @return string[] read actions the administrator turned off */
+    public static function blocked(): array
     {
-        File::replace(self::file(), json_encode(['enabled' => $enabled, 'actions' => array_values($actions)], JSON_THROW_ON_ERROR));
+        return self::all()['blocked'] ?? [];
     }
 
-    /** @return array{enabled?: bool, actions?: string[]} */
+    /**
+     * @param  string[]  $actions
+     * @param  string[]  $blocked
+     */
+    public static function save(bool $enabled, array $actions, array $blocked = []): void
+    {
+        File::replace(self::file(), json_encode(['enabled' => $enabled, 'actions' => array_values($actions), 'blocked' => array_values($blocked)], JSON_THROW_ON_ERROR));
+    }
+
+    /** @return array{enabled?: bool, actions?: string[], blocked?: string[]} */
     private static function all(): array
     {
         return File::exists(self::file()) ? (json_decode(File::get(self::file()), true) ?: []) : [];

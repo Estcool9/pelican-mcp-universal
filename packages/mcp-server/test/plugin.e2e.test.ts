@@ -145,7 +145,7 @@ test("the settings page renders for a user and for an administrator", async () =
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(`${URL_}/mcp`);
-    expect(html.includes("Settings (administrator)")).toBe(admin);
+    expect(html.includes("Permissions (administrator)")).toBe(admin);
   }
 });
 
@@ -174,45 +174,45 @@ for (const kind of ["legacy", "modern"] as const) {
     expect(agent.offered).not.toContain("core.stop");
     expect(agent.client.getNegotiatedProtocolVersion?.() ?? "2025-11-25").toBe(kind === "modern" ? "2026-07-28" : "2025-11-25");
 
-    expect(await agent.tools()).toEqual(expect.arrayContaining(["discover_capabilities", "core_read", "core_change", "modrinth_read", "modrinth_change"]));
+    expect(await agent.tools()).toEqual(expect.arrayContaining(["discover_capabilities", "get_server", "diagnose_server", "read_file", "create_backup", "modrinth_read", "modrinth_change"]));
     const found = (await agent.call("discover_capabilities")).data;
     expect(found.servers.map((s: any) => s.name)).toEqual(["alpha"]);
     const server = found.servers[0].id;
-    expect((await agent.call("core_read", { action: "status", server })).data.state).toBe("offline");
+    expect((await agent.call("get_server", { server })).data.state).toBe("offline");
     expect((await agent.call("modrinth_read", { action: "search", server, params: { query: "essentials" } })).data.results[0].title).toBe("Essentials");
-    expect((await agent.call("core_read", { action: "status", server: "ffffffff" })).error).toBe(true);
-    expect((await agent.call("core_change", { action: "stop", server })).raw).toContain("not allowed");
+    expect((await agent.call("get_server", { server: "ffffffff" })).error).toBe(true);
+    await expect(agent.call("power_server", { action: "stop", server })).rejects.toThrow("Unknown tool");
 
-    const change = { action: "backup_create", server, params: { name: `from-${kind}` } };
-    const asked = await agent.call("core_change", change);
+    const change = { server, name: `from-${kind}` };
+    const asked = await agent.call("create_backup", change);
     expect(asked.data.approval_required, asked.raw).toBe(true);
     const approval_id = asked.data.approval_id;
-    expect((await agent.call("core_change", { ...change, approval_id })).raw).toContain("pending");
+    expect((await agent.call("create_backup", { ...change, approval_id })).raw).toContain("pending");
     await agent.web.approve(approval_id);
-    expect((await agent.call("core_change", { ...change, params: { name: "other" }, approval_id })).raw).toContain("different operation");
-    const done = await agent.call("core_change", { ...change, approval_id });
+    expect((await agent.call("create_backup", { ...change, name: "other", approval_id })).raw).toContain("different operation");
+    const done = await agent.call("create_backup", { ...change, approval_id });
     // The seeded server has no backup host on the fake node: the Panel's own refusal is fine, reuse is not.
     expect(done.raw).not.toContain("pending");
-    expect((await agent.call("core_change", { ...change, approval_id })).raw).toContain("not found or expired");
+    expect((await agent.call("create_backup", { ...change, approval_id })).raw).toContain("not found or expired");
 
-    const denied = await agent.call("core_change", change);
+    const denied = await agent.call("create_backup", change);
     await agent.web.approve(denied.data.approval_id, "deny");
-    expect((await agent.call("core_change", { ...change, approval_id: denied.data.approval_id })).raw).toContain("denied");
+    expect((await agent.call("create_backup", { ...change, approval_id: denied.data.approval_id })).raw).toContain("denied");
 
     // An approval expires with its cache entry, even once granted.
-    const late = await agent.call("core_change", change);
+    const late = await agent.call("create_backup", change);
     expect(Date.parse(late.data.expires_at) - Date.now()).toBeGreaterThan(8 * 60_000);
     expect(Date.parse(late.data.expires_at) - Date.now()).toBeLessThanOrEqual(10 * 60_000);
     await agent.web.approve(late.data.approval_id);
     execFileSync(PHP, ["artisan", "tinker", "--execute", `$k='mcp-bridge:approval:${late.data.approval_id}'; Cache::put($k, Cache::get($k), now()->addSecond()); sleep(2);`], { cwd: PANEL_DIR, stdio: "pipe" });
-    expect((await agent.call("core_change", { ...change, approval_id: late.data.approval_id })).raw).toContain("not found or expired");
+    expect((await agent.call("create_backup", { ...change, approval_id: late.data.approval_id })).raw).toContain("not found or expired");
 
     // Left pending: revoking below must remove it from the Panel page.
-    const orphan = (await agent.call("core_change", change)).data.approval_id;
+    const orphan = (await agent.call("create_backup", change)).data.approval_id;
 
     // The administrator withdraws the action: it disappears on the next request.
     enable(true, []);
-    expect(await agent.tools()).not.toContain("core_change");
+    expect(await agent.tools()).not.toContain("create_backup");
 
     // Refresh rotates; the old refresh token stops working.
     const old = agent.auth.tokens;
@@ -247,7 +247,7 @@ test("modern protocol rules", async () => {
   const head = (method: string, name?: string, version = "2026-07-28") => ({ "mcp-protocol-version": version, "mcp-method": method, ...(name ? { "mcp-name": name } : {}) });
   const code = async (r: Response) => [r.status, ((await r.json()) as any).error?.code];
   expect(await code(await rpc(token, body("tools/list"), head("tools/call")))).toEqual([400, -32020]);
-  expect(await code(await rpc(token, body("tools/call", { name: "core_read" }), head("tools/call", "other")))).toEqual([400, -32020]);
+  expect(await code(await rpc(token, body("tools/call", { name: "get_server" }), head("tools/call", "other")))).toEqual([400, -32020]);
   const future = { ...meta, "io.modelcontextprotocol/protocolVersion": "2030-01-01" };
   expect(await code(await rpc(token, body("tools/list", {}, future), head("tools/list", undefined, "2030-01-01")))).toEqual([400, -32022]);
   expect(await code(await rpc(token, body("resources/list"), head("resources/list")))).toEqual([404, -32601]);
@@ -258,19 +258,69 @@ test("modern protocol rules", async () => {
   expect((await rpc(token, ping)).status).toBe(401);
 });
 
+test("files and console: diff, approval, backup, trash, categories, confinement", async () => {
+  enable(true, ["core.file_write", "core.file_rename", "core.file_delete", "core.command"]);
+  const seed = async (path: string, content: string) => {
+    const uuid = execFileSync(PHP, ["artisan", "tinker", "--execute", "echo App\\Models\\Server::where('name','alpha')->value('uuid');"], { cwd: PANEL_DIR }).toString().trim();
+    await fetch(`http://127.0.0.1:8390/api/servers/${uuid}/files/write?file=${encodeURIComponent(path)}`, { method: "POST", body: content });
+  };
+  await seed("server.properties", "white-list=false\nrcon.password=hunter2-file\nview-distance=12\n");
+  await seed("key.pem", "secret");
+  const agent = await connect("modern", "owner", ["alpha"], (offered) => offered);
+  const server = (await agent.call("discover_capabilities")).data.servers[0].id;
+  const approved = async (name: string, args: Record<string, unknown>) => {
+    const asked = await agent.call(name, args);
+    expect(asked.data.approval_required, asked.raw).toBe(true);
+    await agent.web.approve(asked.data.approval_id);
+    return { asked, done: await agent.call(name, { ...args, approval_id: asked.data.approval_id }) };
+  };
+
+  const read = await agent.call("read_file", { server, path: "server.properties" });
+  expect(read.data.content).toContain("view-distance=12");
+  expect(read.raw).not.toContain("hunter2-file");
+  for (const path of ["../x", "a/../../etc/passwd", "key.pem"]) expect((await agent.call("read_file", { server, path })).error, path).toBe(true);
+
+  const edit = { server, path: "server.properties", edits: [{ find: "view-distance=12", replace: "view-distance=10" }] };
+  const { asked, done } = await approved("edit_file", edit);
+  expect(asked.data.preview.diff).toContain("+view-distance=10");
+  expect(asked.raw).not.toContain("hunter2-file");
+  expect(done.data.verified, done.raw).toBe(true);
+  expect((await agent.call("read_file", { server, path: done.data.previous_version })).data.content).toContain("view-distance=12");
+
+  // Masked content written back would destroy the secret.
+  expect((await agent.call("edit_file", { server, path: "other.txt", content: "password=[redacted]" })).raw).toContain("destroy");
+
+  const gone = (await approved("delete_file", { server, path: "server.properties" })).done.data;
+  expect(gone.recover_from).toStartWith("/.mcp-trash/");
+  expect((await agent.call("read_file", { server, path: "server.properties" })).error).toBe(true);
+  expect((await approved("rename_file", { server, path: gone.recover_from, to: "server.properties" })).done.data.verified).toBe(true);
+
+  const diagnosis = await agent.call("diagnose_server", { server });
+  expect(diagnosis.data.findings.map((f: any) => f.problem).join(" ")).toContain("EULA");
+  expect(diagnosis.raw).not.toContain("hunter2-console");
+  expect((await agent.call("send_console_command", { server, command: "say a\nstop" })).error).toBe(true);
+
+  // The administrator turns a read category off: gone on the next request.
+  writeFileSync(settings, JSON.stringify({ enabled: true, actions: [], blocked: ["core.read"] }));
+  const tools = await agent.tools();
+  expect(tools).not.toContain("read_file");
+  expect(tools).not.toContain("edit_file");
+  expect(tools).toContain("list_files");
+});
+
 test("lost Panel permissions and disabled plugins apply on the next call", async () => {
   enable(true, ["core.backup_create", "modrinth.install"]);
   const agent = await connect("modern", "guest", ["alpha"], () => ["core.status", "core.backup_create", "modrinth.search", "modrinth.install"]);
   // The subuser may read files, not create them or backups.
-  expect(await agent.tools()).toEqual(["discover_capabilities", "core_read", "modrinth_read"]);
+  expect(await agent.tools()).toEqual(["discover_capabilities", "get_server", "modrinth_read"]);
   const tinker = (code: string) => execFileSync(PHP, ["artisan", "tinker", "--execute", code], { cwd: PANEL_DIR, stdio: "pipe" });
   const guestSub = "App\\Models\\Subuser::where('user_id', App\\Models\\User::where('username','guest')->value('id'))";
   tinker(`${guestSub}->update(['permissions' => ['websocket.connect']]);`);
-  expect(await agent.tools()).toEqual(["discover_capabilities", "core_read"]);
+  expect(await agent.tools()).toEqual(["discover_capabilities", "get_server"]);
 
   execFileSync(PHP, ["artisan", "p:plugin:disable", "minecraft-modrinth"], { cwd: PANEL_DIR, stdio: "pipe" });
   const plugins = (await agent.call("discover_capabilities")).data.plugins;
-  expect(plugins.find((p: any) => p.id === "modrinth")).toMatchObject({ status: "disabled", allowed_actions: [] });
+  expect(plugins.find((p: any) => p.id === "modrinth")).toEqual({ id: "modrinth", status: "disabled" });
   tinker("app(App\\Services\\Helpers\\PluginService::class)->enablePlugin(App\\Models\\Plugin::find('minecraft-modrinth'));");
 
   tinker(`${guestSub}->delete();`);
@@ -282,6 +332,8 @@ test("lost Panel permissions and disabled plugins apply on the next call", async
 
 test("the Panel's two-factor requirement also guards the consent page", async () => {
   enable(true, []);
+  // Registration is rate limited per address, and this suite registers often.
+  execFileSync(PHP, ["artisan", "cache:clear"], { cwd: PANEL_DIR, stdio: "pipe" });
   const res = await fetch(`${URL_}/mcp-bridge/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [REDIRECT] }) });
   const { client_id } = (await res.json()) as any;
   const query = new URLSearchParams({ client_id, redirect_uri: REDIRECT, response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256" });

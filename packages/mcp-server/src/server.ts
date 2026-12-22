@@ -4,7 +4,7 @@ import { Api, PelicanError, unwrap } from "./api.ts";
 import type { Config } from "./config.ts";
 import { HIDDEN, render } from "./redact.ts";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 interface Action {
   name: string;

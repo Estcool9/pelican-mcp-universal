@@ -46,8 +46,11 @@ class Gateway
         }
 
         $action = $adapter->actions()[$name] ?? throw new Refused('Unknown action.', 404);
-        if (($adapter->scope === 'server') !== ($server !== null)) {
+        if ((($action['scope'] ?? $adapter->scope) === 'server') !== ($server !== null)) {
             throw new Refused($server ? 'This action is not a server action.' : 'This action needs a server.');
+        }
+        if (isset($action['user_can']) && !$user->can($action['user_can'])) {
+            throw new Refused('Your account is not allowed to do that on this Panel.', 403);
         }
         if ($server && !$this->permitted($user, $action, $server)) {
             throw new Refused('You do not have the server permissions this action needs.', 403);
@@ -61,6 +64,10 @@ class Gateway
 
         $full = "{$adapter->id}.$name";
         if (!($action['write'] ?? false)) {
+            if (!Policy::allowsRead($full)) {
+                throw new Refused("The Panel administrator has turned off $full.", 403);
+            }
+
             return ['result' => $adapter->run($name, $params, $user, $server)];
         }
 
@@ -79,14 +86,15 @@ class Gateway
 
         $approval = $this->approvals->consume($approvalId, $user->id, $server?->uuid, $full, $params, $agent);
         $result = $adapter->run($name, $approval['params'], $user, $server);
-        $this->audit($full, $server, $approval);
+        // A deleted server cannot be the subject of its own log line.
+        $this->audit($full, $server?->exists ? $server : null, $approval);
 
         return ['result' => $result];
     }
 
     public function audit(string $action, ?Server $server, array $approval): void
     {
-        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', $approval['params'])->property('approval', $approval['id']);
+        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', $approval['preview'] ?: $approval['params'])->property('approval', $approval['id']);
         ($server ? $log->subject($server) : $log)->log();
     }
 }
