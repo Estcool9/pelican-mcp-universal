@@ -12,6 +12,7 @@ use Estcool9\McpBridge\Models\Grant;
 use Estcool9\McpBridge\OAuth\Urls;
 use Estcool9\McpBridge\Policy;
 use Estcool9\McpBridge\Refused;
+use Estcool9\McpBridge\Text;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -160,7 +161,7 @@ class Tools
                     'approval_id' => $out['pending']['id'],
                     'approval_url' => Urls::base() . '/ai-agents',
                     'expires_at' => $out['pending']['expires_at'],
-                    'preview' => $out['pending']['preview'],
+                    'preview' => Text::short($out['pending']['preview']),
                     'next' => 'Show the preview and approval_url to the user. Once they approved, repeat the exact same call with approval_id. You cannot approve it yourself.',
                 ]);
             }

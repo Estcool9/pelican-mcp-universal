@@ -4,7 +4,7 @@ An MCP server built into your Pelican Panel. Connect Claude, ChatGPT or another 
 
 ## Get started
 
-1. Admin > Plugins: import the ZIP (or install from the Pelican Hub once listed), then install it. Imported over 0.2.x or 0.3.0, it updates in place.
+1. Admin > Plugins: import the ZIP (or install from the Pelican Hub once listed), then install it. Imported over 0.2.x or 0.3.0, it updates in place; already connected applications keep their old permissions, so revoke and reconnect them to grant the new tools.
 2. Open **AI agents (MCP)** (admin sidebar, or your user menu). Tick **Enable MCP for this Panel**, tick the changes agents may ask for, save. Reading categories are on until you untick them.
 3. Copy the address shown there, `https://<your panel>/mcp`, and add it to your AI client:
    - Claude: Customize > Connectors > add a custom connector.
