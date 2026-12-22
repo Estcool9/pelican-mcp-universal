@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Validator;
 class Gateway
 {
     /** What an application with automatic approval may do without asking. Everything else still waits. */
-    private const AUTOMATIC = ['core.create', 'core.start', 'core.stop', 'core.restart', 'core.file_write', 'modrinth.install'];
+    private const AUTOMATIC = [
+        'core.create', 'core.start', 'core.stop', 'core.restart', 'core.file_write', 'core.file_rename', 'core.settings', 'core.limits',
+        'core.backup_create', 'core.database_create', 'modrinth.install', 'modrinth.update',
+    ];
 
     public function __construct(private Approvals $approvals) {}
 
@@ -83,6 +86,16 @@ class Gateway
             throw new Refused("The Panel administrator has not enabled $full.", 403);
         }
 
+        // A password may only be copied between servers this application was given.
+        if ($full === 'core.file_write' && $agent !== null) {
+            $grant = Grant::findOrFail($agent);
+            foreach (Core::referenced($server, json_encode($params)) as $database) {
+                if (!$grant->allServers() && !in_array($database->server->uuid, $grant->servers, true)) {
+                    throw new Refused("This app was not given the server of {$database->database}.", 403);
+                }
+            }
+        }
+
         if (!$approvalId) {
             $plan = $adapter->preview($name, $params, $user, $server);
 
@@ -118,7 +131,7 @@ class Gateway
             throw new Refused('You do not have the server permissions this needs.', 403);
         }
         $plan = $files->preview($name, $params, $user, $server);
-        $this->audit("core.$name", $server, ['id' => 'undo'] + $plan, $files->run($name, $plan['params'], $server));
+        $this->audit("core.$name", $server, ['id' => 'undo'] + $plan, $files->run($name, $plan['params'], $user, $server));
     }
 
     public function audit(string $action, ?Server $server, array $approval, array $result = []): void

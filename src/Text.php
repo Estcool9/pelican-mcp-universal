@@ -26,7 +26,7 @@ class Text
         return preg_replace(
             [
                 // key=value, key: value, "key": "value": everything after the name of a secret.
-                '/((?:' . self::SECRET . ')[\w.\-]*["\']?[ \t]*[=:][ \t]*)(?!\[redacted\])[^\r\n]*[^\s\r\n][^\r\n]*/i',
+                '/(?<!\{\{db_)((?:' . self::SECRET . ')[\w.\-]*["\']?[ \t]*[=:][ \t]*)(?![ \t]*(?:\[redacted\]|(?:\'\'|"")[ \t]*\r?$|["\']?\{\{(?:shared_secret|db_password:[\w\-]+)\}\}["\']?[ \t]*\r?$))[^\r\n]*[^\s\r\n][^\r\n]*/im',
                 '/(Bearer[ \t]+)[A-Za-z0-9._~+\/=\-]{12,}/i',
                 '#(://[^/\s:@]+:)[^@\s/]+(?=@)#',
             ],

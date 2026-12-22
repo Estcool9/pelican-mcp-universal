@@ -22,12 +22,12 @@ class Files
 
     private const KEY_FILE = '/(\.(pem|key|p12|pfx|jks|keystore)|(^|\/)id_(rsa|ecdsa|ed25519))$/i';
 
-    public function run(string $action, array $params, Server $server): array
+    public function run(string $action, array $params, User $user, Server $server): array
     {
         return match ($action) {
             'files' => $this->list($server, Text::path($params['path'] ?? ''), $params['search'] ?? null, (int) ($params['page'] ?? 1)),
             'read' => $this->read($server, Text::path($params['path']), (int) ($params['from_line'] ?? 1), (int) ($params['lines'] ?? 200)),
-            'file_write' => $this->write($server, $params),
+            'file_write' => $this->write($user, $server, $params),
             'file_rename' => $this->move($server, $params),
             'file_delete' => $this->delete($server, $params),
         };
@@ -105,8 +105,10 @@ class Files
             throw new Refused('Nothing would change.');
         }
 
+        Core::fill($server, $user, $new); // refuse now what would fail after approval
+
         // The diff is made on the masked texts, so a changed secret shows as a changed line without values.
-        $diff = Text::diff(Core::mask($server, (string) $old), Core::mask($server, $new));
+        $diff = Text::diff($this->shown($server, $path, (string) $old), Core::mask($server, $new));
         if ($diff === '') {
             $diff = '(only masked secret values change)';
         }
@@ -117,7 +119,7 @@ class Files
         ];
     }
 
-    private function write(Server $server, array $params): array
+    private function write(User $user, Server $server, array $params): array
     {
         $path = $params['path'];
         $entry = $this->entry($server, $path);
@@ -131,10 +133,11 @@ class Files
             $backup = '.mcp-backups/' . now()->format('Ymd-His') . "/$path";
             $this->daemon($server)->putContent($backup, $old)->throw();
         }
-        $this->daemon($server)->putContent($path, $params['new'])->throw();
+        $new = Core::fill($server, $user, $params['new']);
+        $this->daemon($server)->putContent($path, $new)->throw();
         $written = $this->daemon($server)->getContent($path, self::MAX_FILE);
 
-        return ['written' => "/$path", 'verified' => $written === $params['new'], 'bytes' => strlen($written)] + ($backup ? ['previous_version' => "/$backup"] : []);
+        return ['written' => "/$path", 'verified' => $written === $new, 'bytes' => strlen($written)] + ($backup ? ['previous_version' => "/$backup"] : []);
     }
 
     private function move(Server $server, array $params): array
@@ -184,7 +187,7 @@ class Files
     private function read(Server $server, string $path, int $from, int $count): array
     {
         $entry = $this->entry($server, $path) ?? throw new Refused("No such file: /$path", 404);
-        $lines = explode("\n", Core::mask($server, $this->content($server, $path, $entry)));
+        $lines = explode("\n", $this->shown($server, $path, $this->content($server, $path, $entry)));
         $slice = array_slice($lines, $from - 1, $count);
         // Whole lines only, so that next_line never skips one.
         while (count($slice) > 1 && strlen(implode("\n", $slice)) > self::MAX_OUTPUT) {
@@ -194,6 +197,12 @@ class Files
 
         return ['file' => "/$path", 'lines' => count($lines), 'from' => $from, 'content' => mb_strimwidth($text, 0, self::MAX_OUTPUT, "\n… line cut")]
             + ($from - 1 + count($slice) < count($lines) ? ['next_line' => $from + count($slice)] : []);
+    }
+
+    /** A *.secret file is nothing but its secret. */
+    private function shown(Server $server, string $path, string $content): string
+    {
+        return $content !== '' && str_ends_with(strtolower($path), '.secret') ? Text::HIDDEN : Core::mask($server, $content);
     }
 
     /** A path an agent may change: not the root itself. */
