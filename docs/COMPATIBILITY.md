@@ -6,7 +6,7 @@ The end-to-end suite uses a disposable real Pelican Panel checkout and real plug
 
 Checked on 2026-12-22, Panel 1.0.0 behind nginx with a self-signed certificate on a `.test` host, real Wings:
 
-With 0.4.0: Claude Code sign-in and consent, and MCP Inspector sign-in, tool list and a `diagnose_server` call were repeated; the other details below are from 0.3.0.
+With 0.4.x: Claude Code sign-in and consent, and MCP Inspector sign-in, tool list and a `diagnose_server` call were repeated; the other details below are from 0.3.0.
 
 | Client | Result |
 |---|---|
