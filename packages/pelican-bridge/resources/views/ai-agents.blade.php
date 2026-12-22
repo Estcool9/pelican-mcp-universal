@@ -71,6 +71,9 @@
                 <label style="display:flex;gap:.6rem;align-items:center;font-weight:600">
                     <x-filament::input.checkbox style="flex:none" wire:model="enabled" /> Enable MCP for this Panel
                 </label>
+                <label style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem">
+                    <x-filament::input.checkbox style="flex:none" wire:model="overLimit" /> Allow new servers beyond a node's declared memory, disk and CPU limits (each one still needs approval)
+                </label>
                 @foreach ($groups as $label => $group)
                     <div wire:key="group-{{ $label }}" style="margin-top:1rem">
                         <p style="display:flex;gap:.5rem;align-items:center"><strong>{{ $label }}</strong>

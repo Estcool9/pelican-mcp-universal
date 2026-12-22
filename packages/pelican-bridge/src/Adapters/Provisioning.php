@@ -15,6 +15,7 @@ use App\Services\Servers\ServerCreationService;
 use App\Services\Servers\StartupModificationService;
 use App\Services\Servers\VariableValidatorService;
 use Estcool9\McpBridge\Refused;
+use Estcool9\McpBridge\Settings;
 use Estcool9\McpBridge\Text;
 
 /** Server settings, limits and creation, with the Panel's own services and validation. */
@@ -151,12 +152,14 @@ class Provisioning
         return [
             'eggs' => $eggs->take(30)->map(fn (Egg $e) => ['id' => $e->id, 'name' => $e->name])->values()->all(),
             'eggs_total' => $eggs->count(),
+            'over_limit_allowed' => Settings::overLimit(),
             'nodes' => Node::orderBy('name')->get()->filter(fn (Node $n) => $user->canTarget($n))->take(20)->map(fn (Node $n) => [
                 'id' => $n->id,
                 'name' => $n->name,
                 'free_memory_mb' => $this->free($n, 'memory'),
                 'free_disk_mb' => $this->free($n, 'disk'),
                 'free_ports' => $n->allocations()->whereNull('server_id')->orderBy('port')->limit(10)->pluck('port')->all(),
+                'really_free_now' => $this->reallyFree($n),
             ])->values()->all(),
         ];
     }
@@ -166,6 +169,19 @@ class Provisioning
         $total = $node->$resource;
 
         return $total ? (int) ($total * (1 + max(0, $node->{$resource . '_overallocate'}) / 100) - $node->servers()->sum($resource)) : 'unlimited';
+    }
+
+    /** @return array<string, int> what the machine has left, whatever the servers were promised */
+    private function reallyFree(Node $node): array
+    {
+        $stats = $node->statistics();
+        // Other disks of the node (a backup drive) do not hold servers.
+        $disk = collect($stats['disk_details'] ?? [])->first(fn ($d) => in_array('Data', $d['tags'] ?? [], true));
+
+        return array_filter([
+            'memory_mb' => empty($stats['memory_total']) ? null : (int) (($stats['memory_total'] - $stats['memory_used']) / 1048576),
+            'disk_mb' => $disk ? (int) (($disk['total_space'] - $disk['used_space']) / 1048576) : null,
+        ], fn ($value) => $value !== null);
     }
 
     private function egg(string $wanted): Egg
@@ -196,9 +212,12 @@ class Provisioning
         $environment = array_merge($known->map(fn ($v) => (string) $v)->all(), array_map(fn ($v) => is_scalar($v) ? (string) $v : throw new Refused('Variables need simple values.'), $given));
         app(VariableValidatorService::class)->setUserLevel(User::USER_LEVEL_ADMIN)->handle($egg->id, $environment);
 
-        $nodes = app(FindViableNodesService::class)->handle($memory, $disk, $cpu)->filter(fn (Node $n) => $user->canTarget($n));
-        if (isset($params['node'])) {
-            $nodes = $nodes->filter(fn (Node $n) => (string) $n->id === $params['node'] || mb_strtolower($n->name) === mb_strtolower($params['node']));
+        $wanted = fn (Node $n) => $user->canTarget($n)
+            && (!isset($params['node']) || (string) $n->id === $params['node'] || mb_strtolower($n->name) === mb_strtolower($params['node']));
+        $nodes = app(FindViableNodesService::class)->handle($memory, $disk, $cpu)->filter($wanted);
+        // Declared limits are bookkeeping: the administrator may let a human approve going past them.
+        if ($nodes->isEmpty() && Settings::overLimit()) {
+            $nodes = Node::where('public', true)->get()->filter($wanted);
         }
         $allocation = Allocation::whereIn('node_id', $nodes->pluck('id'))->whereNull('server_id')
             ->when(isset($params['port']), fn ($q) => $q->where('port', (int) $params['port']))
@@ -219,7 +238,12 @@ class Provisioning
             'skip_scripts' => false, 'start_on_completion' => (bool) ($params['start'] ?? false),
         ] + ($image ? ['image' => $image] : []);
 
-        return ['params' => $data, 'preview' => [
+        $warning = $allocation->node->isViable($memory, $disk, $cpu) ? [] : [
+            'warning' => 'This goes past the declared limits of the node.',
+            'really_free_now' => $this->reallyFree($allocation->node),
+        ];
+
+        return ['params' => $data, 'preview' => $warning + [
             'create_server' => $params['name'], 'egg' => $egg->name, 'node' => $allocation->node->name,
             'address' => ($allocation->alias ?: $allocation->ip) . ':' . $allocation->port,
             'memory_mb' => $memory, 'cpu_percent' => $cpu, 'disk_mb' => $disk,

@@ -10,6 +10,9 @@ bun "$HERE/fakes.ts" >/tmp/e2e-fakes.log 2>&1 & FAKES=$!
 trap 'kill $FAKES 2>/dev/null || true' EXIT
 sleep 1
 bash "$HERE/setup-panel.sh" "$PANEL" "$PLUGINS" /tmp/e2e-keys.json "${3:-HEAD}" >/tmp/e2e-setup.log 2>&1 || { tail -30 /tmp/e2e-setup.log; exit 1; }
+# Needs the fake node: creating a server talks to it.
+(cd "$PANEL" && $PHP artisan tinker --execute "require '$HERE/overlimit.php';") | tee /tmp/e2e-overlimit.log
+grep -q "overlimit ok" /tmp/e2e-overlimit.log
 kill $FAKES; wait $FAKES 2>/dev/null || true
 cd "$HERE/../../packages/mcp-server"
 E2E_PANEL="$PANEL" E2E_KEYS=/tmp/e2e-keys.json bun run test:e2e
