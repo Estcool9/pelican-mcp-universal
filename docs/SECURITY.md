@@ -1,5 +1,17 @@
 # Security
 
+## Built-in server (MCP Bridge, `/mcp`)
+
+- Disabled until the administrator enables it; no write action allowed until ticked.
+- OAuth sign-in in the Panel's own session, with its two-factor requirement. The user picks servers and actions per application.
+- Access tokens last 1 hour, refresh tokens rotate (30 days); only SHA-256 hashes are stored. Revoke is immediate.
+- Server, action and Panel permission are checked on every call. Approvals are bound to the application, account, server, operation and parameters; single use; 10 minutes.
+- Redirect URIs: HTTPS, loopback HTTP, or an app's own scheme. Registration and token endpoints are rate limited.
+- Client names are self-declared: the consent page shows where you will be sent back. Authorize only a sign-in you started.
+- An agent that can drive your logged-in browser could click "Approve once". Do not give it that.
+
+The rest of this file also covers the standalone server.
+
 ## What protects you
 
 - Read-only by default, on both sides.

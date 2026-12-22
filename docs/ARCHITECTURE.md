@@ -1,13 +1,16 @@
 # Architecture
 
 ```
-MCP client --stdio / HTTP+bearer--> mcp-server --Client API (+ optional Application API)--> Pelican Panel
-                                                \--/api/client/mcp-bridge--> MCP Bridge --> installed plugins
+AI client --HTTPS, OAuth--> Panel: /mcp (MCP Bridge) --> Gateway --> Adapters --> Pelican and installed plugins
+                                   /ai-agents : settings, approvals, connected apps
+
+optional: client --> packages/mcp-server --Client API / pairing--> Panel
 ```
 
-- The MCP server holds no Panel logic and needs only HTTPS access to the Panel. Wings is never contacted directly.
-- The Bridge reuses the Panel's client API middleware (key authentication, server access, rate limit), permissions and activity log. It calls plugin classes; it stores pending approvals in the cache and has no migrations.
-- The MCP server builds `<adapter>_read` / `<adapter>_change` tools from the Bridge's manifest.
+- The plugin answers MCP itself, in PHP, on the Panel's web routes: no daemon. Streamable HTTP without sessions; protocol 2026-07-28 and the 2025 versions.
+- OAuth 2.1 for public clients: PKCE S256, dynamic registration, rotating refresh tokens, revocation. Tables `mcp_bridge_clients` and `mcp_bridge_grants` store token hashes only.
+- `Gateway` is the single path to adapters for both the built-in server and the standalone one: policy, Panel permissions, approval, activity log.
+- Pending approvals live in the cache; settings in `storage/app/mcp-bridge-settings.json`.
 
 ## Adding a plugin adapter
 
@@ -17,7 +20,7 @@ MCP client --stdio / HTTP+bearer--> mcp-server --Client API (+ optional Applicat
 4. Register the class in `config/mcp-bridge.php`.
 5. Add an end-to-end test (`tests/e2e`), including the disabled case.
 
-No change to the MCP server is needed.
+No change to either MCP server is needed.
 
 ## Tests
 

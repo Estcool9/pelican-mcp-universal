@@ -1,17 +1,21 @@
 # Pelican MCP Universal
 
-Let an AI agent (Claude, Cursor, any MCP client) look after your [Pelican](https://pelican.dev) Panel: compact tools, **read-only by default**, and every sensitive change approved by a human.
+Let an AI agent (Claude, ChatGPT, any MCP client) look after your [Pelican](https://pelican.dev) Panel: **read-only by default**, every change approved by a human.
+
+## Install: one plugin
+
+Import **MCP Bridge** in Admin > Plugins, enable MCP on its **AI agents (MCP)** page, add `https://<your panel>/mcp` to your AI client and sign in. No API key, no terminal, no other service. Full steps: [plugin README](packages/pelican-bridge/README.md).
 
 | Part | What it is | License |
 |---|---|---|
-| [`packages/mcp-server`](packages/mcp-server) | MCP server (stdio or authenticated Streamable HTTP) | MIT |
-| [`packages/pelican-bridge`](packages/pelican-bridge) | "MCP Bridge", an optional Pelican plugin that exposes your installed plugins | GPL-3.0 |
+| [`packages/pelican-bridge`](packages/pelican-bridge) | "MCP Bridge", the Pelican plugin with the built-in MCP server | GPL-3.0 |
+| [`packages/mcp-server`](packages/mcp-server) | Optional standalone MCP server (stdio or HTTP), adds console and file tools | MIT |
 
-Status: 0.2.1. The Bridge is **not yet published on the Pelican Hub**.
+Status: 0.3.0. The Bridge is **not yet published on the Pelican Hub**.
 
-Recommended setup: [pair the server with the Bridge](docs/SECURITY.md#bridge-pairing-recommended), so no Pelican API key is needed.
+The rest of this page is about the **optional standalone server**.
 
-## Quick start
+## Standalone server: quick start
 
 1. Install MCP Bridge on the Panel ([instructions](packages/pelican-bridge/README.md)). Optional: without it you keep server, file, power and backup tools.
 2. In the Panel, create a Client API key (Profile > API Keys), ideally with a dedicated account that only has the servers the agent needs. A key carries all the rights of its account.
@@ -74,5 +78,7 @@ Without the Bridge, sensitive changes use the client's confirmation prompt (MCP 
 `docker compose down --rmi all`, delete `.env` and the client entry, delete the API key in the Panel, then [uninstall the Bridge](packages/pelican-bridge/README.md#uninstall). No volumes or database tables are left.
 
 ## Credits
+
+The built-in MCP server and OAuth flow are original code. [JoanFo1456/pelican-mcp](https://github.com/JoanFo1456/pelican-mcp) (GPL-3.0) showed that a Panel plugin can serve MCP itself; its design was studied, no code was copied.
 
 The API client is adapted from [NYSebizo/pelican-mcp](https://github.com/NYSebizo/pelican-mcp) (MIT, AJXD2). See [NOTICE](NOTICE). Not affiliated with the Pelican project.

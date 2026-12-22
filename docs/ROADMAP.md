@@ -1,6 +1,7 @@
 # Roadmap
 
 - Publish on the Pelican Hub and publish the server package/image.
-- Test with real Wings and MySQL.
+- Test claude.ai, Claude Desktop and ChatGPT against a public Panel; MySQL.
+- Client ID Metadata Documents (with SSRF protection).
 - Server console logs, schedules, databases, allocations.
 - Modrinth modpacks; Egg Selector changes (needs its licence and code).
