@@ -97,7 +97,7 @@ class AiAgents extends Page
         $migrated = Schema::hasTable('mcp_bridge_grants');
         $pending = array_filter(app(Approvals::class)->forUser(user()->id), fn ($a) => $a['status'] === 'pending');
         $grants = $migrated ? Grant::with(['client', 'user'])->where('expires_at', '>', now())->when(!$admin, fn ($q) => $q->where('user_id', user()->id))->latest('id')->get() : collect();
-        $names = Server::whereIn('uuid', $grants->flatMap->servers->merge(array_column($pending, 'server'))->filter()->unique())->pluck('name', 'uuid');
+        $names = Server::whereIn('uuid', $grants->flatMap->servers->merge(array_column($pending, 'server'))->filter()->reject(fn ($uuid) => $uuid === Grant::ALL_SERVERS)->unique())->pluck('name', 'uuid');
 
         // One block per permission category (the Panel's own actions) or plugin.
         $groups = [];
