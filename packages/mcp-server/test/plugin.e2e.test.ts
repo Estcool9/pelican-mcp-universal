@@ -44,7 +44,7 @@ async function browser(name?: string) {
     const names = new Map([...html.matchAll(/name="servers\[\]" value="([^"]+)"> <span>([^<]+)</g)].map((m) => [m[2]!, m[1]!]));
     const offered = [...html.matchAll(/name="actions\[\]" value="([^"]+)"/g)].map((m) => m[1]!);
     const form = new URLSearchParams({ request: html.match(/name="request" value="([^"]+)"/)![1]!, decision });
-    for (const s of servers(names)) form.append("servers[]", s);
+    for (const s of servers(names)) s === "*" ? form.append("all_servers", "1") : form.append("servers[]", s);
     for (const a of actions(offered)) form.append("actions[]", a);
     const res = await post("/mcp-bridge/authorize", form);
     expect(res.status).toBe(302);
@@ -101,7 +101,7 @@ async function connect(kind: "legacy" | "modern", user: string, servers: string[
   expect(auth.authorize.searchParams.get("code_challenge_method")).toBe("S256");
   expect(auth.authorize.searchParams.get("resource")).toBe(`${URL_}/mcp`);
   const web = await browser(user);
-  const { back, names, offered } = await web.consent(auth.authorize, (all) => servers.map((s) => all.get(s)!), actions);
+  const { back, names, offered } = await web.consent(auth.authorize, (all) => servers.map((s) => (s === "*" ? s : all.get(s)!)), actions);
   expect(back.searchParams.get("iss")).toBe(`${URL_}/mcp-bridge`);
   await first.transport.finishAuth(kind === "modern" ? back.searchParams : back.searchParams.get("code")!);
   const second = make();
@@ -228,6 +228,34 @@ for (const kind of ["legacy", "modern"] as const) {
   });
 }
 
+test("an app given all servers also gets the ones created later, one given a list does not", async () => {
+  enable(true, []);
+  const all = await connect("modern", "owner", ["*"], (offered) => offered);
+  const listed = await connect("modern", "owner", ["alpha"], (offered) => offered);
+  const names = async (agent: typeof all) => (await agent.call("discover_capabilities")).data.servers.map((s: any) => s.name);
+  const tinker = (code: string) => execFileSync(PHP, ["artisan", "tinker", "--execute", code], { cwd: PANEL_DIR, stdio: "pipe" });
+  expect(await names(all)).toEqual(["alpha"]);
+  tinker(`$n = App\\Models\\Server::where('name', 'alpha')->first()->replicate(); $n->forceFill(['name' => 'later', 'uuid' => (string) Illuminate\\Support\\Str::uuid(), 'uuid_short' => 'aaaa1111', 'allocation_id' => null, 'external_id' => null])->saveQuietly();`);
+  try {
+    expect(await names(all)).toEqual(["alpha", "later"]);
+    expect(await names(listed)).toEqual(["alpha"]);
+    // Checked on every call, not only in the list.
+    expect((await all.call("get_server", { server: "aaaa1111" })).error).toBeFalsy();
+    expect((await listed.call("get_server", { server: "aaaa1111" })).error).toBe(true);
+    expect(await (await all.web.go("/ai-agents")).text()).toContain("all, including new ones");
+    // "All" never goes beyond what the user can reach in the Panel.
+    tinker(`App\\Models\\Server::where('name', 'later')->update(['owner_id' => App\\Models\\User::where('username', '!=', 'owner')->value('id')]);`);
+    expect(await names(all)).toEqual(["alpha"]);
+    expect((await all.call("get_server", { server: "aaaa1111" })).error).toBe(true);
+    tinker(`auth()->login(App\\Models\\User::where('username', 'owner')->first()); (new Estcool9\\McpBridge\\Filament\\Pages\\AiAgents)->revokeAll();`);
+    for (const agent of [all, listed]) expect((await rpc(agent.auth.tokens.access_token, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
+  } finally {
+    tinker(`App\\Models\\Server::where('name', 'later')->delete();`);
+    // Registration is rate limited per address: give the later tests their budget back.
+    execFileSync(PHP, ["artisan", "cache:clear"], { cwd: PANEL_DIR, stdio: "pipe" });
+  }
+});
+
 test("denying on the consent page grants nothing", async () => {
   const res = await fetch(`${URL_}/mcp-bridge/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ redirect_uris: [REDIRECT] }) });
   const { client_id } = (await res.json()) as any;
@@ -236,6 +264,10 @@ test("denying on the consent page grants nothing", async () => {
   expect(back.searchParams.get("error")).toBe("access_denied");
   expect(back.searchParams.get("state")).toBe("s1");
   expect(back.searchParams.has("code")).toBe(false);
+  // Everything unticked ("Disable all") then Authorize: nothing is granted either.
+  const nothing = await (await browser("owner")).consent(url, () => [], () => []);
+  expect(nothing.back.searchParams.get("error")).toBe("access_denied");
+  expect(nothing.back.searchParams.get("code")).toBeNull();
 });
 
 test("modern protocol rules", async () => {
@@ -254,7 +286,7 @@ test("modern protocol rules", async () => {
   expect((await rpc(token, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
 
   // A password change ends the connection.
-  execFileSync(PHP, ["artisan", "tinker", "--execute", "App\\Models\\User::where('username','owner')->first()->update(['password' => bcrypt('Test-only-password-1')]);"], { cwd: PANEL_DIR, stdio: "pipe" });
+  execFileSync(PHP, ["artisan", "tinker", "--execute", "App\\Models\\User::where('username','owner')->first()->update(['password' => bcrypt('fake-example-not-a-secret')]);"], { cwd: PANEL_DIR, stdio: "pipe" });
   expect((await rpc(token, ping)).status).toBe(401);
 });
 
@@ -264,7 +296,7 @@ test("files and console: diff, approval, backup, trash, categories, confinement"
     const uuid = execFileSync(PHP, ["artisan", "tinker", "--execute", "echo App\\Models\\Server::where('name','alpha')->value('uuid');"], { cwd: PANEL_DIR }).toString().trim();
     await fetch(`http://127.0.0.1:8390/api/servers/${uuid}/files/write?file=${encodeURIComponent(path)}`, { method: "POST", body: content });
   };
-  await seed("server.properties", "white-list=false\nrcon.password=hunter2-file\nview-distance=12\n");
+  await seed("server.properties", "white-list=false\nrcon.password=fake-example-not-a-secret\nview-distance=12\n");
   await seed("key.pem", "secret");
   const agent = await connect("modern", "owner", ["alpha"], (offered) => offered);
   const server = (await agent.call("discover_capabilities")).data.servers[0].id;
@@ -277,13 +309,13 @@ test("files and console: diff, approval, backup, trash, categories, confinement"
 
   const read = await agent.call("read_file", { server, path: "server.properties" });
   expect(read.data.content).toContain("view-distance=12");
-  expect(read.raw).not.toContain("hunter2-file");
+  expect(read.raw).not.toContain("fake-example-not-a-secret");
   for (const path of ["../x", "a/../../etc/passwd", "key.pem"]) expect((await agent.call("read_file", { server, path })).error, path).toBe(true);
 
   const edit = { server, path: "server.properties", edits: [{ find: "view-distance=12", replace: "view-distance=10" }] };
   const { asked, done } = await approved("edit_file", edit);
   expect(asked.data.preview.diff).toContain("+view-distance=10");
-  expect(asked.raw).not.toContain("hunter2-file");
+  expect(asked.raw).not.toContain("fake-example-not-a-secret");
   expect(done.data.verified, done.raw).toBe(true);
   expect((await agent.call("read_file", { server, path: done.data.previous_version })).data.content).toContain("view-distance=12");
 
@@ -305,7 +337,7 @@ test("files and console: diff, approval, backup, trash, categories, confinement"
 
   const diagnosis = await agent.call("diagnose_server", { server });
   expect(diagnosis.data.findings.map((f: any) => f.problem).join(" ")).toContain("EULA");
-  expect(diagnosis.raw).not.toContain("hunter2-console");
+  expect(diagnosis.raw).not.toContain("fake-console-value-not-a-secret");
   expect((await agent.call("send_console_command", { server, command: "say a\nstop" })).error).toBe(true);
 
   // The administrator turns a read category off: gone on the next request.
