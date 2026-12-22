@@ -8,6 +8,7 @@ use Estcool9\McpBridge\Agents;
 use Estcool9\McpBridge\Approvals;
 use Estcool9\McpBridge\Gateway;
 use Estcool9\McpBridge\Models\Grant;
+use Estcool9\McpBridge\Refused;
 use Estcool9\McpBridge\OAuth\Urls;
 use Estcool9\McpBridge\Settings;
 use Filament\Notifications\Notification;
@@ -86,6 +87,34 @@ class AiAgents extends Page
         Notification::make()->title('Access revoked')->success()->send();
     }
 
+    public function toggleAuto(int $id): void
+    {
+        // Only the person whose account the application acts as, not even another administrator.
+        $grant = Grant::where('user_id', user()->id)->findOrFail($id);
+        $grant->forceFill(['auto_approve' => !$grant->auto_approve])->save();
+    }
+
+    public function toggleEula(int $id): void
+    {
+        // A licence is accepted by the person it binds, so only the owner of the connection.
+        $grant = Grant::where('user_id', user()->id)->findOrFail($id);
+        $grant->forceFill(['accept_eula' => !$grant->accept_eula])->save();
+    }
+
+    public function undo(int $id): void
+    {
+        $log = ActivityLog::where('event', 'like', 'mcp-bridge:%')
+            ->when(!user()->isRootAdmin(), fn ($q) => $q->where('actor_type', user()->getMorphClass())->where('actor_id', user()->id))
+            ->findOrFail($id);
+        try {
+            $server = user()->accessibleServers()->where('servers.uuid', $log->properties['server'] ?? null)->first() ?? throw new Refused('That server is gone.', 404);
+            app(Gateway::class)->undo($log->properties['undo'] ?? throw new Refused('This change cannot be undone.'), user(), $server);
+            Notification::make()->title('Undone')->success()->send();
+        } catch (Refused $exception) {
+            Notification::make()->title($exception->getMessage())->danger()->send();
+        }
+    }
+
     public function revokeAll(): void
     {
         Grant::where('user_id', user()->id)->delete();
@@ -141,6 +170,7 @@ class AiAgents extends Page
             'names' => $names,
             'groups' => $groups,
             'history' => $history,
+            'historyServers' => Server::whereIn('uuid', $history->map(fn ($l) => $l->properties['server'] ?? null)->filter()->unique())->pluck('name', 'uuid'),
             'mine' => user()->accessibleServers()->orderBy('servers.name')->limit(50)->pluck('servers.name'),
             'paired' => $admin ? Agents::all() : [],
         ];

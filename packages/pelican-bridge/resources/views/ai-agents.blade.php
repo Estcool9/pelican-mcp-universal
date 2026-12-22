@@ -48,7 +48,19 @@
                         <p style="opacity:.7">Servers: {{ $grant->allServers() ? 'all, including new ones' : (collect($grant->servers)->map(fn ($uuid) => $names[$uuid] ?? 'deleted')->join(', ') ?: 'none') }}</p>
                         <details style="opacity:.7"><summary style="cursor:pointer">{{ count($grant->actions) }} permissions</summary>{{ implode(', ', $grant->actions) }}</details>
                     </div>
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end">
+                    @if ($grant->user_id === user()->id)
+                        <x-filament::button size="sm" :color="$grant->auto_approve ? 'warning' : 'gray'" wire:click="toggleAuto({{ $grant->id }})"
+                            wire:confirm="{{ $grant->auto_approve ? 'Ask for your approval again?' : 'Let this application create, configure, start and stop servers, change files, create databases and backups, and install or update plugins WITHOUT asking you? Deleting, reinstalling, killing and console commands still ask.' }}">
+                            {{ $grant->auto_approve ? 'Automatic approval: ON' : 'Approve automatically' }}</x-filament::button>
+                    @endif
+                    @if ($grant->user_id === user()->id)
+                        <x-filament::button size="sm" :color="$grant->accept_eula ? 'warning' : 'gray'" wire:click="toggleEula({{ $grant->id }})"
+                            wire:confirm="{{ $grant->accept_eula ? 'Stop telling this application you accept the Minecraft EULA?' : 'Do you accept the Minecraft EULA (https://aka.ms/MinecraftEULA)? This application will then set eula=true on the Minecraft servers it creates for you.' }}">
+                            {{ $grant->accept_eula ? 'Minecraft EULA: accepted' : 'Accept Minecraft EULA' }}</x-filament::button>
+                    @endif
                     <x-filament::button color="danger" size="sm" wire:click="revoke({{ $grant->id }})" wire:confirm="Revoke this application now?">Revoke</x-filament::button>
+                    </div>
                 </div>
                 @if ($loop->last)
                     <x-filament::button color="danger" outlined size="sm" wire:click="revokeAll" wire:confirm="Disconnect every application of your account?">Disconnect all my apps</x-filament::button>
@@ -58,21 +70,30 @@
             @endforelse
         </x-filament::section>
 
-        <x-filament::section icon="tabler-history" heading="History" description="The last changes agents made after an approval." collapsible>
+        <x-filament::section icon="tabler-history" heading="History" description="The last changes agents made. File changes can be undone." collapsible>
             @forelse ($history as $entry)
-                <p wire:key="log-{{ $entry->id }}" style="padding:.25rem 0;font-size:.9rem">{{ $entry->timestamp->diffForHumans() }} · <strong>{{ \Illuminate\Support\Str::after($entry->event, 'mcp-bridge:') }}</strong> @if ($admin) · {{ $entry->actor?->username }} @endif</p>
+                <div wire:key="log-{{ $entry->id }}" style="display:flex;gap:1rem;justify-content:space-between;align-items:center;padding:.25rem 0;font-size:.9rem">
+                    <span>{{ $entry->timestamp->diffForHumans() }} · <strong>{{ \Illuminate\Support\Str::after($entry->event, 'mcp-bridge:') }}</strong>
+                        @if ($server = $historyServers[$entry->properties['server'] ?? ''] ?? null) · {{ $server }} @endif
+                        @if (!empty($entry->properties['undo'])) · /{{ last($entry->properties['undo']) }} @endif
+                        @if (($entry->properties['approval'] ?? '') === 'automatic') · automatic @endif
+                        @if ($admin) · {{ $entry->actor?->username }} @endif</span>
+                    @if (!empty($entry->properties['undo']))
+                        <x-filament::button color="gray" size="xs" wire:click="undo({{ $entry->id }})" wire:confirm="Put this file back the way it was before this change? Later changes to it are replaced (a copy is kept in .mcp-backups).">Undo</x-filament::button>
+                    @endif
+                </div>
             @empty
                 <p>Nothing yet.</p>
             @endforelse
         </x-filament::section>
 
         @if ($admin)
-            <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one still needs a human approval." collapsible collapsed>
+            <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one needs your approval unless you turned on automatic approval for that application." collapsible collapsed>
                 <label style="display:flex;gap:.6rem;align-items:center;font-weight:600">
                     <x-filament::input.checkbox style="flex:none" wire:model="enabled" /> Enable MCP for this Panel
                 </label>
                 <label style="display:flex;gap:.6rem;align-items:center;margin-top:.5rem">
-                    <x-filament::input.checkbox style="flex:none" wire:model="overLimit" /> Allow new servers beyond a node's declared memory, disk and CPU limits (each one still needs approval)
+                    <x-filament::input.checkbox style="flex:none" wire:model="overLimit" /> Allow new servers beyond a node's declared memory, disk and CPU limits (approval rules still apply)
                 </label>
                 @foreach ($groups as $label => $group)
                     <div wire:key="group-{{ $label }}" style="margin-top:1rem">
