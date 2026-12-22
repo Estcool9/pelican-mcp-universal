@@ -12,11 +12,14 @@ use Illuminate\Support\Str;
  *
  * @property int $id
  * @property int $user_id
- * @property string[] $servers server UUIDs
+ * @property string[] $servers server UUIDs, or [ALL_SERVERS]
  * @property string[] $actions "adapter.action"
  */
 class Grant extends Model
 {
+    /** Every server the user can access, including ones created later. */
+    public const ALL_SERVERS = '*';
+
     public const ACCESS_TTL = 3600;
 
     public const REFRESH_DAYS = 30;
@@ -35,6 +38,11 @@ class Grant extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function allServers(): bool
+    {
+        return in_array(self::ALL_SERVERS, $this->servers, true);
     }
 
     public static function hash(string $token): string

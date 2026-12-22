@@ -83,7 +83,9 @@ class ConsentController extends Controller
         };
 
         // Only what the form could offer to this user survives.
-        $servers = $user->accessibleServers()->whereIn('servers.uuid', array_filter((array) $request->input('servers'), 'is_string'))->pluck('uuid')->all();
+        $servers = $request->boolean('all_servers')
+            ? [Grant::ALL_SERVERS]
+            : $user->accessibleServers()->whereIn('servers.uuid', array_filter((array) $request->input('servers'), 'is_string'))->pluck('uuid')->all();
         $offered = collect($this->groups())->flatMap(fn ($group) => array_keys($group['actions']))->all();
         $actions = array_values(array_intersect($offered, (array) $request->input('actions')));
 

@@ -19,6 +19,8 @@
         button { font:inherit; font-weight:600; border-radius:8px; padding:.6rem 1.2rem; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--text); }
         button.primary { background:var(--accent); border-color:var(--accent); color:#fff; margin-right:.5rem; }
         code { font-size:.9em; }
+        summary { cursor:pointer; padding:.35rem 0; font-weight:600; }
+        .row { display:flex; gap:.5rem; }
     </style>
 </head>
 <body>
@@ -29,40 +31,63 @@
     <div class="card">
         <h1>Connect “{{ $client->name }}” to {{ config('app.name') }}</h1>
         <p class="muted">Signed in as <strong>{{ $user->username }}</strong>. The application will send you back to <strong>{{ $target }}</strong>. Its name is what it claims to be: continue only if you started this from your AI client.</p>
+        <div class="row">
+            <button type="button" data-all="1">Allow all</button>
+            <button type="button" data-all="">Disable all</button>
+        </div>
     </div>
     <form method="post" action="">
         @csrf
         <input type="hidden" name="request" value="{{ $id }}">
         <div class="card">
-            <h2>Servers it may use</h2>
-            <div class="grid">
+            <h2>Servers</h2>
+            <label><input type="checkbox" name="all_servers" value="1" id="all-servers"> <span><strong>All current and future servers</strong></span></label>
+            <div class="grid" id="server-list">
                 @forelse ($servers as $server)
                     <label><input type="checkbox" name="servers[]" value="{{ $server->uuid }}"> <span>{{ $server->name }}</span></label>
                 @empty
-                    <p class="muted">You have no server. Only account actions can be granted.</p>
+                    <p class="muted">You have no server yet.</p>
                 @endforelse
             </div>
         </div>
-        @foreach ($groups as $group)
-            <div class="card">
-                <h2>{{ $group['label'] }}</h2>
-                <div class="grid">
-                    @foreach ($group['actions'] as $key => $action)
-                        <label>
-                            <input type="checkbox" name="actions[]" value="{{ $key }}" @checked(!$action['write'])>
-                            <span>{{ $action['description'] }}@if ($action['write']) <span class="warn">· change, asks you every time</span>@endif</span>
-                        </label>
-                    @endforeach
-                </div>
-            </div>
-        @endforeach
         <div class="card">
-            <p class="muted">Read actions are preselected. Each change also waits for your approval in the Panel. You can revoke this application at any time under <strong>AI agents</strong>.</p>
+            <h2>Permissions</h2>
+            <p class="muted">Reading is preselected. <span class="warn">Every change still asks for your approval.</span></p>
+            @foreach ($groups as $group)
+                <details>
+                    <summary>{{ $group['label'] }} <span class="muted count"></span></summary>
+                    <div class="grid">
+                        @foreach ($group['actions'] as $key => $action)
+                            <label>
+                                <input type="checkbox" name="actions[]" value="{{ $key }}" @checked(!$action['write'])>
+                                <span>{{ $action['description'] }}@if ($action['write']) <span class="warn">· change</span>@endif</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </details>
+            @endforeach
+        </div>
+        <div class="card">
             <button class="primary" name="decision" value="allow">Authorize</button>
             <button name="decision" value="deny">Cancel</button>
+            <p class="muted">You can revoke this application at any time under <strong>AI agents</strong> in the Panel.</p>
         </div>
     </form>
 @endisset
 </main>
+<script>
+    const all = document.getElementById('all-servers');
+    const sync = () => {
+        // Show what the choice means; the server stores "all", not this list.
+        document.querySelectorAll('#server-list input').forEach((box) => { box.disabled = !!all?.checked; if (box.disabled) box.checked = true; });
+        document.querySelectorAll('details').forEach((d) => d.querySelector('.count').textContent = `(${d.querySelectorAll('input:checked').length}/${d.querySelectorAll('input').length})`);
+    };
+    document.querySelectorAll('[data-all]').forEach((button) => button.addEventListener('click', () => {
+        document.querySelectorAll('input[type=checkbox]').forEach((box) => box.checked = !!button.dataset.all);
+        sync();
+    }));
+    document.addEventListener('change', sync);
+    sync();
+</script>
 </body>
 </html>

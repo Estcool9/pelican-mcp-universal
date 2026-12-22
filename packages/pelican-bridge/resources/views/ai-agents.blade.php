@@ -28,7 +28,7 @@
 
         <x-filament::section icon="tabler-plug-connected" heading="Connect my AI agent">
             @if ($on)
-                <p>Add this address as a remote MCP server (a “connector”) in your AI client. It then opens your browser: sign in, choose servers and permissions, authorize.</p>
+                <p>Add this address as a remote MCP server (a “connector”) in your AI client. It then opens your browser: sign in, pick, authorize.</p>
                 <div x-data="{ copied: false }" style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin:.75rem 0">
                     <code style="font-size:1.05rem">{{ $url }}</code>
                     <x-filament::button size="sm" icon="tabler-copy" x-on:click="navigator.clipboard.writeText(@js($url)); copied = true"><span x-text="copied ? 'Copied' : 'Copy address'">Copy address</span></x-filament::button>
@@ -45,11 +45,14 @@
                 <div wire:key="grant-{{ $grant->id }}" style="display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.75rem 0;border-top:{{ $loop->first ? '0' : '1px solid #8884' }}">
                     <div>
                         <p><strong>{{ $grant->client->name }}</strong>@if ($admin) · {{ $grant->user?->username }} @endif · {{ $grant->last_used_at ? 'used ' . $grant->last_used_at->diffForHumans() : 'never used' }}</p>
-                        <p style="opacity:.7">Servers: {{ collect($grant->servers)->map(fn ($uuid) => $names[$uuid] ?? 'deleted')->join(', ') ?: 'none' }}</p>
-                        <p style="opacity:.7">Allowed: {{ implode(', ', $grant->actions) }}</p>
+                        <p style="opacity:.7">Servers: {{ $grant->allServers() ? 'all, including new ones' : (collect($grant->servers)->map(fn ($uuid) => $names[$uuid] ?? 'deleted')->join(', ') ?: 'none') }}</p>
+                        <details style="opacity:.7"><summary style="cursor:pointer">{{ count($grant->actions) }} permissions</summary>{{ implode(', ', $grant->actions) }}</details>
                     </div>
                     <x-filament::button color="danger" size="sm" wire:click="revoke({{ $grant->id }})" wire:confirm="Revoke this application now?">Revoke</x-filament::button>
                 </div>
+                @if ($loop->last)
+                    <x-filament::button color="danger" outlined size="sm" wire:click="revokeAll" wire:confirm="Disconnect every application of your account?">Disconnect all my apps</x-filament::button>
+                @endif
             @empty
                 <p>No application is connected.</p>
             @endforelse
@@ -64,7 +67,7 @@
         </x-filament::section>
 
         @if ($admin)
-            <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one still needs a human approval.">
+            <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one still needs a human approval." collapsible collapsed>
                 <label style="display:flex;gap:.6rem;align-items:center;font-weight:600">
                     <x-filament::input.checkbox style="flex:none" wire:model="enabled" /> Enable MCP for this Panel
                 </label>
