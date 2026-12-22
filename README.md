@@ -14,6 +14,8 @@ An MCP server built into your Pelican Panel. Connect Claude, ChatGPT or another 
 
 Under **AI agents**, you can turn on automatic approval for one application (off by default). It covers creating, configuring, starting and stopping servers, changing and renaming files, creating databases and backups, and installing or updating plugins. Everything else, including deleting, reinstalling, killing and console commands still ask. The history offers **Undo** for file changes.
 
+**Accept Minecraft EULA**, next to it, records your own acceptance of the [Minecraft EULA](https://aka.ms/MinecraftEULA) for that application: it then sets `eula=true` on the Minecraft servers it creates for you.
+
 Secrets stay in the Panel: in a file, an agent writes `{{shared_secret}}` (Velocity forwarding) or `{{db_password:<database>}}` and the value is filled in when the file is written. It is masked when read back.
 5. When the agent asks for a change, approve or deny it on the same **AI agents (MCP)** page.
 
