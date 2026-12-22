@@ -1,0 +1,16 @@
+{
+    "id": "mcp-bridge",
+    "name": "MCP Bridge",
+    "author": "Estcool9",
+    "version": "0.1.0",
+    "description": "Companion API for Pelican MCP Universal: lets AI agents use your installed plugins, with human approval for every change.",
+    "category": "plugin",
+    "url": "https://pelican.dev/plugins/mcp-bridge",
+    "update_url": "https://pelican.dev/plugins/mcp-bridge/update.json",
+    "namespace": "Estcool9\\McpBridge",
+    "class": "McpBridgePlugin",
+    "panels": ["app"],
+    "panel_version": "^1.0.0-rc.4",
+    "api_version": 1,
+    "composer_packages": null
+}
