@@ -8,3 +8,4 @@
 6. Document Panel version compatibility and capability fallbacks.
 7. Do not add a raw shell or arbitrary PHP execution tool.
 8. Keep outputs bounded and token-efficient.
+9. Bridge code is GPL-3.0, everything else MIT.

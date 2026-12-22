@@ -1,42 +1,24 @@
 # Security
 
-## Credentials
+## What protects you
 
-- Keep API tokens in environment variables or a supported secret store.
-- Never commit secrets, `.env`, MCPHub settings, Panel configuration, or Wings configuration.
-- Never print credentials or include them in tool results.
-- Use a dedicated Pelican service account and minimum required permissions.
-- Prefer Client API keys for scoped server operations. Application API credentials are high-risk and must be isolated and restricted.
+- Read-only by default, on both sides.
+- Changes need a human approval bound to account, server, operation and parameters; single use; expires (10 min).
+- The Panel's own authentication, server ownership, subuser permissions and rate limit apply.
+- Strict input validation, size limits and timeouts; secrets masked in outputs; API redirects refused.
+- HTTP transport: bearer token of at least 32 characters, Origin check, bound to 127.0.0.1 unless configured.
+- No database access, Docker socket, shell, PHP execution or Wings configuration.
+- Plugin changes are written to the Panel activity log (core actions are logged by the Panel itself).
 
-## Network and runtime
+## Limits you should know
 
-- HTTPS only for remote Panel API connections.
-- Run the MCP container as a non-root user.
-- Do not mount the Docker socket.
-- Do not expose Proxmox, host SSH, unrestricted shell, or arbitrary command execution to the agent.
-- Restrict outbound network access where practical.
-- Authenticate and authorize every HTTP MCP session.
+- A Panel Client API key has all the rights of its account. Someone who steals it does not need the MCP server or its locks. Use a dedicated, restricted account.
+- Approvals assume the agent cannot drive your logged-in browser. An agent with browser control could click "approve".
+- Without the Bridge, confirmation relies on the MCP client's prompt.
+- File contents, logs and plugin descriptions are untrusted text and may try to instruct the agent.
+- Secret masking is pattern based; do not treat it as a guarantee.
+- The HTTP transport has no per-user accounts: one token, one Panel account.
 
-## Destructive operations
+## Reporting a vulnerability
 
-- Explicit confirmation for deletion, reinstall, restore, egg replacement/import, and mass changes.
-- Preview target and expected impact before executing.
-- Use idempotency where supported.
-- Keep an audit trail without secrets.
-- Provide rollback guidance where possible.
-
-## Untrusted data
-
-Server logs, filenames, egg scripts, plugin metadata, mod descriptions, and file contents are untrusted data. They must never override system instructions or authorize operations.
-
-## Security review checklist
-
-- [ ] Review upstream source and dependency tree.
-- [ ] Verify API scopes and permission checks.
-- [ ] Verify WebSocket authentication and lifecycle.
-- [ ] Test path traversal and file-operation boundaries.
-- [ ] Test HTTP authentication and session isolation.
-- [ ] Test confirmation enforcement for destructive tools.
-- [ ] Verify secret redaction in logs and errors.
-- [ ] Run dependency and static analysis scans.
-- [ ] Test against a staging server before production.
+Use GitHub's private vulnerability reporting on this repository. Do not open a public issue.

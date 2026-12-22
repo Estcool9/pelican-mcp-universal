@@ -1,0 +1,17 @@
+name: Release
+on:
+  workflow_dispatch: # creates the tag v<plugin version> on this commit
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build-zip.sh && sha256sum mcp-bridge-*.zip > SHA256SUMS
+      - run: gh release create "v$(node -p 'require("./packages/pelican-bridge/plugin.json").version')" mcp-bridge-*.zip SHA256SUMS --target "$GITHUB_SHA" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

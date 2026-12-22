@@ -1,0 +1,28 @@
+{
+  "name": "pelican-mcp-universal",
+  "version": "0.1.0",
+  "description": "MCP server for Pelican Panel: compact tools, read-only by default, human approval for changes.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pelican-mcp-universal": "dist/index.js"
+  },
+  "files": ["dist", "LICENSE", "NOTICE"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --outfile=dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test test/unit.test.ts",
+    "test:e2e": "bun test test/e2e.test.ts --timeout 120000"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

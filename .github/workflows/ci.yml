@@ -1,0 +1,78 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
+      - run: bun audit
+  hub-and-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4" }
+      - run: bash scripts/check-hub.sh
+      - run: bash scripts/build-zip.sh
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
+      - uses: actions/upload-artifact@v4
+        with: { name: mcp-bridge-zip, path: mcp-bridge-*.zip }
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pelican-mcp:ci .
+      - run: |
+          docker run -d --name mcp -e PELICAN_URL=https://panel.example.test -e PELICAN_CLIENT_API_KEY=ci -e MCP_AUTH_TOKEN=$(openssl rand -hex 32) pelican-mcp:ci
+          for i in $(seq 20); do docker exec mcp wget -qO- http://127.0.0.1:3000/healthz && exit 0; sleep 1; done
+          docker logs mcp; exit 1
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Current homelab baseline: Panel rc.4 with the latest installed plugin versions.
+          - { panel: v1.0.0-rc.4, base: 0ff3ec6186124671e15c8f1bf555d9d7bcacd830, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
+          # Newer Panel baseline with the same current plugin versions.
+          - { panel: v1.0.0-rc.5, base: bfe772fd753759e67635f395564c80a1def32c53, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: pelican-dev/panel, ref: "${{ matrix.panel }}", path: .e2e/panel }
+      - uses: actions/checkout@v4
+        with: { repository: pelican/plugins, path: .e2e/plugins, fetch-depth: 0 }
+      - uses: oven-sh/setup-bun@v2
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", extensions: "intl, zip, gd, bcmath, pdo_sqlite" }
+      - run: composer install --no-dev --no-scripts --no-interaction
+        working-directory: .e2e/panel
+      - run: |
+          git checkout -q ${{ matrix.base }}
+          git checkout ${{ matrix.plugin_ref }} -- minecraft-modrinth subdomains user-creatable-servers
+          git -c user.name=ci -c user.email=ci@localhost commit -qm combo --allow-empty
+        working-directory: .e2e/plugins
+      - run: bun install --frozen-lockfile
+      - run: bash tests/e2e/run.sh .e2e/panel .e2e/plugins
+  hub-branch:
+    # The Hub syncs a whole branch: keep `hub` as the plugin alone, fast-forward only.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [server, hub-and-secrets, docker, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git subtree split --prefix=packages/pelican-bridge -b hub && git push origin hub
