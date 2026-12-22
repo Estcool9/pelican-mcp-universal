@@ -29,7 +29,7 @@
                     <code style="font-size:1.05rem">{{ $url }}</code>
                     <x-filament::button size="sm" icon="tabler-copy" x-on:click="navigator.clipboard.writeText(@js($url)); copied = true"><span x-text="copied ? 'Copied' : 'Copy address'">Copy address</span></x-filament::button>
                 </div>
-                <p style="opacity:.7">Claude: Settings › Connectors › Add custom connector. ChatGPT: Settings › Connectors, developer mode. Claude Code: <code>claude mcp add --transport http pelican {{ $url }}</code></p>
+                <p style="opacity:.7">Claude: Customize › Connectors › add a custom connector. ChatGPT (web): chatgpt.com/plugins › add a custom MCP server. Both connect from their own cloud, so this address must be reachable from the Internet. Claude Code: <code>claude mcp add --transport http pelican {{ $url }}</code></p>
             @else
                 <p>MCP is turned off. {{ $admin ? 'Turn it on below.' : 'Ask your administrator to turn it on.' }}</p>
             @endif
