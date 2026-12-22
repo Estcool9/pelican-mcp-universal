@@ -105,7 +105,7 @@ class Files
 
         return [
             'params' => ['path' => $path, 'new' => $new, 'base' => $old === null ? null : hash('sha256', $old)],
-            'preview' => ['file' => "/$path", 'change' => $old === null ? 'new file' : 'edit', 'diff' => mb_strimwidth($diff, 0, 8000, "\n… diff cut"), 'backup' => $old === null ? null : 'the current version is copied to /.mcp-backups first'],
+            'preview' => ['file' => "/$path", 'change' => $old === null ? 'new file' : 'edit', 'diff' => $diff, 'backup' => $old === null ? null : 'the current version is copied to /.mcp-backups first'],
         ];
     }
 
@@ -178,9 +178,13 @@ class Files
         $entry = $this->entry($server, $path) ?? throw new Refused("No such file: /$path", 404);
         $lines = explode("\n", Core::mask($server, $this->content($server, $path, $entry)));
         $slice = array_slice($lines, $from - 1, $count);
+        // Whole lines only, so that next_line never skips one.
+        while (count($slice) > 1 && strlen(implode("\n", $slice)) > self::MAX_OUTPUT) {
+            array_pop($slice);
+        }
         $text = implode("\n", $slice);
 
-        return ['file' => "/$path", 'lines' => count($lines), 'from' => $from, 'content' => mb_strimwidth($text, 0, self::MAX_OUTPUT, "\n… cut, read fewer lines")]
+        return ['file' => "/$path", 'lines' => count($lines), 'from' => $from, 'content' => mb_strimwidth($text, 0, self::MAX_OUTPUT, "\n… line cut")]
             + ($from - 1 + count($slice) < count($lines) ? ['next_line' => $from + count($slice)] : []);
     }
 

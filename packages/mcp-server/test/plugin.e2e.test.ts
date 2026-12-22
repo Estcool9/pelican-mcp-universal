@@ -287,6 +287,14 @@ test("files and console: diff, approval, backup, trash, categories, confinement"
   expect(done.data.verified, done.raw).toBe(true);
   expect((await agent.call("read_file", { server, path: done.data.previous_version })).data.content).toContain("view-distance=12");
 
+  // A long file is paged on whole lines, and the human gets the whole diff, not the agent's short copy.
+  await seed("big.txt", Array.from({ length: 400 }, (_, i) => `line ${i + 1} ${"x".repeat(100)}`).join("\n"));
+  const first = (await agent.call("read_file", { server, path: "big.txt", lines: 400 })).data;
+  expect(first.content.split("\n").at(-1)).toStartWith(`line ${first.next_line - 1} `);
+  const long = await agent.call("edit_file", { server, path: "big.txt", content: Array.from({ length: 80 }, (_, i) => `new ${i} ${"y".repeat(100)}`).join("\n") + "\nEND-OF-CHANGE" });
+  expect(long.data.preview.diff).toContain("cut here");
+  expect(await (await agent.web.go("/ai-agents")).text()).toContain("END-OF-CHANGE");
+
   // Masked content written back would destroy the secret.
   expect((await agent.call("edit_file", { server, path: "other.txt", content: "password=[redacted]" })).raw).toContain("destroy");
 

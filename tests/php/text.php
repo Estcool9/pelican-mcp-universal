@@ -31,5 +31,6 @@ namespace {
     $diff = Text::diff("a\nb\nc\nd\ne\nf\n", "a\nb\nC\nd\ne\nf\n");
     assert(str_contains($diff, "-c\n+C"), $diff);
     assert(Text::diff("same\n", "same\n") === '');
+    assert(mb_strlen(Text::short(['diff' => str_repeat('a', 9000)])['diff']) < 4100);
     echo "text: ok\n";
 }

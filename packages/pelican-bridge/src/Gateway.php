@@ -94,7 +94,7 @@ class Gateway
 
     public function audit(string $action, ?Server $server, array $approval): void
     {
-        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', $approval['preview'] ?: $approval['params'])->property('approval', $approval['id']);
+        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', Text::short($approval['preview'] ?: $approval['params']))->property('approval', $approval['id']);
         ($server ? $log->subject($server) : $log)->log();
     }
 }

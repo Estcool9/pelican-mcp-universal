@@ -55,6 +55,16 @@ class Text
     }
 
     /** Line diff with two lines of context. */
+    /** A preview for the agent and the log: the approval page shows the whole diff. */
+    public static function short(array $preview): array
+    {
+        if (isset($preview['diff']) && mb_strlen($preview['diff']) > 4000) {
+            $preview['diff'] = mb_substr($preview['diff'], 0, 4000) . "\n… cut here; the approval page shows everything";
+        }
+
+        return $preview;
+    }
+
     public static function diff(string $old, string $new): string
     {
         $a = $old === '' ? [] : explode("\n", $old);
