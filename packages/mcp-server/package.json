@@ -1,6 +1,6 @@
 {
   "name": "pelican-mcp-universal",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server for Pelican Panel: compact tools, read-only by default, human approval for changes.",
   "license": "MIT",
   "type": "module",

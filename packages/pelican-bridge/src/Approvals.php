@@ -35,7 +35,8 @@ class Approvals
         ];
 
         $this->put($approval);
-        Cache::lock("mcp-bridge:index:$userId", 5)->block(3, fn () => Cache::put(
+        // Not the index key itself: on Redis a lock and a value of the same name are one entry.
+        Cache::lock("mcp-bridge:index-lock:$userId", 5)->block(3, fn () => Cache::put(
             "mcp-bridge:index:$userId",
             [...array_keys($this->forUser($userId)), $approval['id']],
             now()->addDay()
