@@ -15,6 +15,8 @@ bash "$HERE/setup-panel.sh" "$PANEL" "$PLUGINS" /tmp/e2e-keys.json "${3:-HEAD}" 
 grep -q "overlimit ok" /tmp/e2e-overlimit.log
 (cd "$PANEL" && $PHP artisan tinker --execute "require '$HERE/automatic.php';") | tee /tmp/e2e-automatic.log
 grep -q "automatic ok" /tmp/e2e-automatic.log
+(cd "$PANEL" && $PHP artisan tinker --execute "require '$HERE/eula.php';") | tee /tmp/e2e-eula.log
+grep -q "eula ok" /tmp/e2e-eula.log
 kill $FAKES; wait $FAKES 2>/dev/null || true
 cd "$HERE/../../packages/mcp-server"
 E2E_PANEL="$PANEL" E2E_KEYS=/tmp/e2e-keys.json bun run test:e2e

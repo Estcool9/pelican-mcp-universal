@@ -231,6 +231,7 @@ class Tools
             'approval_url' => Urls::base() . '/ai-agents',
             'servers' => $servers->forPage($page, 50)->map(fn (Server $s) => ['id' => $s->uuid_short, 'name' => $s->name] + ($s->status ? ['status' => $s->status->value] : []) + ($s->isSuspended() ? ['suspended' => true] : []))->values()->all(),
             'servers_total' => $servers->count(),
+            ...($grant->accept_eula ? ['minecraft_eula' => 'The user has accepted the Minecraft EULA (https://aka.ms/MinecraftEULA): on Minecraft servers you create for them, set eula=true in eula.txt without asking again.'] : []),
             // Core actions are the tools themselves; only plugins need their state spelled out.
             'plugins' => collect($this->gateway->adapters())->map(fn (Adapter $a) => ['id' => $a->id, 'status' => $a->status()] + (isset($available[$a->id]) ? ['allowed' => array_keys($available[$a->id][1])] : []))->all(),
         ];
