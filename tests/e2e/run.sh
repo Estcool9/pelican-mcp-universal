@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Full end-to-end run: MCP client -> MCP server -> real Panel + real plugins -> fake Wings/Modrinth/Cloudflare.
+# Usage: run.sh <throwaway panel checkout> <pelican/plugins clone> [plugins ref]
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+export PHP=${PHP:-php}
+bun "$HERE/fakes.ts" >/tmp/e2e-fakes.log 2>&1 & FAKES=$!
+trap 'kill $FAKES 2>/dev/null || true' EXIT
+sleep 1
+bash "$HERE/setup-panel.sh" "$1" "$2" /tmp/e2e-keys.json "${3:-HEAD}" >/tmp/e2e-setup.log 2>&1 || { tail -30 /tmp/e2e-setup.log; exit 1; }
+kill $FAKES; wait $FAKES 2>/dev/null || true
+cd "$HERE/../../packages/mcp-server"
+E2E_PANEL=$(realpath "$1") E2E_KEYS=/tmp/e2e-keys.json bun test ../../tests/e2e/e2e.test.ts --timeout 120000

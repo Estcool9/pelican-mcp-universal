@@ -1,0 +1,1 @@
+{"id":"egg-selector","name":"Egg Selector (test stub)","author":"test","version":"1.0.3","description":"Manifest only: the real plugin is proprietary. Tests detection.","category":"plugin","namespace":"Test\\EggSelector","class":"EggSelectorPlugin","panels":[],"api_version":1}
