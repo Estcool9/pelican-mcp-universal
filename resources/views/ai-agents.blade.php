@@ -66,7 +66,7 @@
         @if ($admin)
             <x-filament::section icon="tabler-settings" heading="Permissions (administrator)" description="Reading is on by default and can be turned off. Changes are off until you tick them, and each one still needs a human approval.">
                 <label style="display:flex;gap:.6rem;align-items:center;font-weight:600">
-                    <x-filament::input.checkbox wire:model="enabled" /> Enable MCP for this Panel
+                    <x-filament::input.checkbox style="flex:none" wire:model="enabled" /> Enable MCP for this Panel
                 </label>
                 @foreach ($groups as $label => $group)
                     <div wire:key="group-{{ $label }}" style="margin-top:1rem">
@@ -74,10 +74,10 @@
                             @if ($group['status'] !== 'ready')<x-filament::badge :color="$group['status'] === 'absent' ? 'gray' : 'warning'">{{ $group['status'] === 'untested' ? 'untested version: read only' : $group['status'] }}</x-filament::badge>@endif</p>
                         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:.35rem 1.5rem;margin-top:.35rem">
                             @foreach ($group['reads'] as $key => $description)
-                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox wire:model="reads" value="{{ $key }}" /> <span>{{ $description }} <span style="opacity:.6">(read)</span></span></label>
+                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox style="flex:none" wire:model="reads" value="{{ $key }}" /> <span>{{ $description }} <span style="opacity:.6">(read)</span></span></label>
                             @endforeach
                             @foreach ($group['writes'] as $key => $description)
-                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox wire:model="actions" value="{{ $key }}" /> <span>{{ $description }} <span style="color:#f59e0b">(change)</span></span></label>
+                                <label style="display:flex;gap:.6rem;align-items:start"><x-filament::input.checkbox style="flex:none" wire:model="actions" value="{{ $key }}" /> <span>{{ $description }} <span style="color:#f59e0b">(change)</span></span></label>
                             @endforeach
                         </div>
                     </div>
