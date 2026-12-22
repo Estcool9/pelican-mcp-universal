@@ -2,6 +2,7 @@
 
 namespace Estcool9\McpBridge\Filament\Pages;
 
+use App\Models\ActivityLog;
 use App\Models\Server;
 use Estcool9\McpBridge\Agents;
 use Estcool9\McpBridge\Approvals;
@@ -29,32 +30,45 @@ class AiAgents extends Page
     /** @var string[] */
     public array $actions = [];
 
+    /** @var string[] read actions that are on */
+    public array $reads = [];
+
     public function mount(): void
     {
         $this->enabled = Settings::enabled();
         $this->actions = Settings::actions();
+        $this->reads = array_values(array_diff($this->known(false), Settings::blocked()));
     }
 
     public function save(): void
     {
         abort_unless(user()->isRootAdmin(), 403);
 
+        $known = $this->known(true);
+        // Keeps what is not listed here, such as the core.* actions of the standalone MCP server or "*".
+        $hidden = array_diff(Settings::actions(), $known, ['*']);
+        $this->actions = array_values(array_intersect($known, $this->actions));
+
+        $this->reads = array_values(array_intersect($this->known(false), $this->reads));
+        Settings::save($this->enabled, [...$hidden, ...$this->actions], array_values(array_diff($this->known(false), $this->reads)));
+        Notification::make()->title('Saved')->success()->send();
+    }
+
+    /** @return string[] read or write actions of the installed adapters */
+    private function known(bool $write): array
+    {
         $known = [];
         foreach (app(Gateway::class)->mcpAdapters() as $adapter) {
             if (in_array($adapter->status(), ['ready', 'untested'], true)) {
                 foreach ($adapter->actions() as $name => $action) {
-                    if ($action['write'] ?? false) {
+                    if (($action['write'] ?? false) === $write) {
                         $known[] = "{$adapter->id}.$name";
                     }
                 }
             }
         }
-        // Keeps what is not listed here, such as the core.* actions of the standalone MCP server or "*".
-        $hidden = array_diff(Settings::actions(), $known, ['*']);
-        $this->actions = array_values(array_intersect($known, $this->actions));
 
-        Settings::save($this->enabled, [...$hidden, ...$this->actions]);
-        Notification::make()->title('Saved')->success()->send();
+        return $known;
     }
 
     public function decide(string $id, bool $approve): void
@@ -85,17 +99,28 @@ class AiAgents extends Page
         $grants = $migrated ? Grant::with(['client', 'user'])->where('expires_at', '>', now())->when(!$admin, fn ($q) => $q->where('user_id', user()->id))->latest('id')->get() : collect();
         $names = Server::whereIn('uuid', $grants->flatMap->servers->merge(array_column($pending, 'server'))->filter()->unique())->pluck('name', 'uuid');
 
-        $adapters = [];
+        // One block per permission category (the Panel's own actions) or plugin.
+        $groups = [];
         foreach (app(Gateway::class)->mcpAdapters() as $adapter) {
             $status = $adapter->status();
-            $writes = [];
-            foreach (in_array($status, ['ready', 'untested'], true) ? $adapter->actions() : [] as $name => $action) {
-                if ($action['write'] ?? false) {
-                    $writes["{$adapter->id}.$name"] = $action['description'];
+            if (!in_array($status, ['ready', 'untested'], true)) {
+                $groups[$adapter->pluginId] = ['status' => $status, 'reads' => [], 'writes' => []];
+
+                continue;
+            }
+            foreach ($adapter->actions() as $name => $action) {
+                $label = $action['group'] ?? $adapter->label();
+                $groups[$label] ??= ['status' => $status, 'reads' => [], 'writes' => []];
+                $write = $action['write'] ?? false;
+                if (!$write || $status === 'ready') {
+                    $groups[$label][$write ? 'writes' : 'reads']["{$adapter->id}.$name"] = $action['description'];
                 }
             }
-            $adapters[] = ['label' => $status === 'absent' ? $adapter->pluginId : $adapter->label(), 'status' => $status, 'writes' => $status === 'ready' ? $writes : []];
         }
+
+        $history = ActivityLog::with('actor')->where('event', 'like', 'mcp-bridge:%')
+            ->when(!$admin, fn ($q) => $q->where('actor_type', user()->getMorphClass())->where('actor_id', user()->id))
+            ->latest('timestamp')->limit(20)->get();
 
         return [
             'admin' => $admin,
@@ -105,7 +130,9 @@ class AiAgents extends Page
             'pending' => $pending,
             'grants' => $grants,
             'names' => $names,
-            'adapters' => $adapters,
+            'groups' => $groups,
+            'history' => $history,
+            'mine' => user()->accessibleServers()->orderBy('servers.name')->limit(50)->pluck('servers.name'),
             'paired' => $admin ? Agents::all() : [],
         ];
     }

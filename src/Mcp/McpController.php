@@ -24,7 +24,7 @@ class McpController extends Controller
 
     private const META = 'io.modelcontextprotocol/';
 
-    private const MAX_BODY = 131072;
+    private const MAX_BODY = 1048576;
 
     public function __construct(private Tools $tools) {}
 
@@ -86,7 +86,7 @@ class McpController extends Controller
         }
 
         $info = ['name' => 'pelican-mcp-bridge', 'title' => (string) config('app.name', 'Pelican'), 'version' => (string) Plugin::find('mcp-bridge')?->version];
-        $instructions = 'Manage game servers on a Pelican Panel. Start with discover_capabilities. Changes wait for the user to approve them in the Panel: give them the approval_url, then repeat the same call with approval_id. You cannot approve yourself.';
+        $instructions = 'Manage game servers on a Pelican Panel. Start with discover_capabilities; for a problem use diagnose_server, and check the result of any fix. Changes wait for the user to approve them in the Panel: give them the approval_url, then repeat the same call with approval_id. You cannot approve yourself.';
         $cache = $modern ? ['ttlMs' => 0, 'cacheScope' => 'private'] : [];
 
         $result = match (true) {
