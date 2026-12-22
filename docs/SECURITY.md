@@ -22,3 +22,17 @@
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting on this repository. Do not open a public issue.
+
+## Bridge pairing (recommended)
+
+The MCP server can run without any Pelican API key:
+
+1. `PELICAN_BRIDGE_CREDENTIAL=/path/credential pelican-mcp-universal pair` creates a random credential (mode 0600) and prints only its SHA-256 fingerprint.
+2. On the Panel: `php artisan mcp-bridge:pair <fingerprint> --user=<user>` (run as the web server user).
+3. Start the server with `PELICAN_URL`, `PELICAN_BRIDGE_CREDENTIAL` and, for changes, `PELICAN_MODE=write`.
+
+The credential works on `/api/mcp-bridge/*` only. The Panel Client and Application APIs reject it, so it cannot go around approvals. Paired mode offers discovery, the server list and plugin actions: no console, power, files or backups. Changes need `MCP_BRIDGE_ACTIONS` and an approval by the paired user in a browser session.
+
+Revoke: `php artisan mcp-bridge:unpair`. Rotate: delete the credential file and pair again. The Panel stores only the fingerprint, in `storage/app/mcp-bridge-agents.json`.
+
+With a Pelican Client API key instead, remember that the key has every right of its account and can call the Panel API directly, without approvals.

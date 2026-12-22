@@ -55,6 +55,13 @@ class BridgeController extends Controller
         ]);
     }
 
+    public function servers(Request $request): JsonResponse
+    {
+        return new JsonResponse(['servers' => $request->user()->accessibleServers()->get()->map(fn (Server $s) => [
+            'id' => $s->uuid_short, 'uuid' => $s->uuid, 'name' => $s->name, 'suspended' => $s->isSuspended(),
+        ])->values()]);
+    }
+
     // The Server type hint is what makes Laravel resolve {server} before the access middleware.
     public function serverCapabilities(Request $request, Server $server): JsonResponse
     {

@@ -47,6 +47,8 @@ jobs:
           - { panel: v1.0.0-rc.4, base: 0ff3ec6186124671e15c8f1bf555d9d7bcacd830, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
           # Newer Panel baseline with the same current plugin versions.
           - { panel: v1.0.0-rc.5, base: bfe772fd753759e67635f395564c80a1def32c53, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
+          # Stable release running on the homelab.
+          - { panel: v1.0.0, base: bfe772fd753759e67635f395564c80a1def32c53, plugin_ref: bfe772fd753759e67635f395564c80a1def32c53 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
