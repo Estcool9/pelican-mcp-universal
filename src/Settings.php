@@ -28,13 +28,19 @@ class Settings
         return self::all()['blocked'] ?? [];
     }
 
+    /** Whether agents may create servers on a node whose declared limits are already reached. */
+    public static function overLimit(): bool
+    {
+        return (bool) (self::all()['over_limit'] ?? false);
+    }
+
     /**
      * @param  string[]  $actions
      * @param  string[]  $blocked
      */
-    public static function save(bool $enabled, array $actions, array $blocked = []): void
+    public static function save(bool $enabled, array $actions, array $blocked = [], bool $overLimit = false): void
     {
-        File::replace(self::file(), json_encode(['enabled' => $enabled, 'actions' => array_values($actions), 'blocked' => array_values($blocked)], JSON_THROW_ON_ERROR));
+        File::replace(self::file(), json_encode(['enabled' => $enabled, 'actions' => array_values($actions), 'blocked' => array_values($blocked), 'over_limit' => $overLimit], JSON_THROW_ON_ERROR));
     }
 
     /** @return array{enabled?: bool, actions?: string[], blocked?: string[]} */
