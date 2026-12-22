@@ -39,6 +39,9 @@ jobs:
           docker logs mcp; exit 1
   e2e:
     runs-on: ubuntu-latest
+    # Redis as on a real Panel: the file cache hid a lock/value key collision.
+    services:
+      redis: { image: "redis:7-alpine", ports: ["6379:6379"] }
     strategy:
       fail-fast: false
       matrix:
@@ -67,6 +70,7 @@ jobs:
         working-directory: .e2e/plugins
       - run: bun install --frozen-lockfile
       - run: bash tests/e2e/run.sh .e2e/panel .e2e/plugins
+        env: { CACHE_STORE: redis }
   hub-branch:
     # The Hub syncs a whole branch: keep `hub` as the plugin alone, fast-forward only.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
