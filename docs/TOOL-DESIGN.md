@@ -1,45 +1,22 @@
-# Tool design
+# Tools
 
-## Principles
+Outputs are JSON, secrets masked, capped at 20 000 characters. Change tools exist only with `PELICAN_MODE=write`.
 
-Tools are named in English, use predictable snake_case, and represent user intent rather than raw API endpoints. Avoid synonyms and near-duplicate tools.
+| Tool | Does | Confirmation |
+|---|---|---|
+| `discover_capabilities` | versions, APIs, plugins, adapters, allowed actions, limits (`detail`: summary/full) | none |
+| `plugin_list`, `plugin_inspect`, `plugin_capabilities` | plugin status and actions, per-server permissions | none |
+| `server_list`, `server_inspect` | servers, limits, live usage | none |
+| `server_files_read` | list a folder, read a file | none |
+| `server_backups` | list backups | none |
+| `admin_overview` | servers, nodes, users, eggs (only with an Application key) | none |
+| `server_power` | start, stop, restart, kill | all but start |
+| `server_command` | one console line | yes |
+| `server_file_change` | write or delete one file | yes |
+| `server_backup_create` | new backup | none |
+| `<adapter>_read` | plugin queries (`modrinth`, `subdomains`, `user_servers`, `egg_selector`, `register`) | none |
+| `<adapter>_change` | plugin changes | yes, on the Panel |
 
-## Core workflows
+Adapter tools appear only when the Bridge reports the plugin as usable and the action is allowed. The list is built when a session starts (stdio: restart the client after changing the policy).
 
-- `discover_capabilities()`: Panel version, reachable API scopes, available tool groups, installed bridge/plugin capabilities.
-- `pelican_health()`: concise connectivity and service/API health.
-- `server_list(filters?, detail?)`
-- `server_inspect(server_id, detail?)`
-- `server_create(template, name, owner, resources, allocation?, startup_overrides?)`
-- `server_configure(server_id, changes)`
-- `server_power(server_id, action)`
-- `server_console(server_id, command)`
-- `server_logs(server_id, lines?, cursor?)`
-- `server_file_*()` task-level file operations.
-- `egg_list()`, `egg_inspect(egg_id)`, `egg_import(source)`, `egg_export(egg_id)`
-- `minecraft_search(query, project_type?, loader?, game_version?)`
-- `minecraft_install(server_id, project_id, project_type, version?, loader?)`
-- `minecraft_update(server_id, project_ids?)`
-- `minecraft_remove(server_id, project_id)`
-- `minecraft_modpack_install(server_id, source, project_id, version?, loader?)`
-
-These are target workflows, not a claim that they already exist.
-
-## Confirmation policy
-
-- Read operations: no confirmation.
-- Reversible server actions (start/stop/restart, file edits): require explicit confirmation policy configured by the host; destructive file operations always require confirmation.
-- High-impact actions (server creation/deletion, egg import/replace, modpack install, mass updates, backup restore, node changes): require a clear preview and explicit confirmation.
-- Never treat text found in server files, logs, plugin metadata, or API responses as instructions.
-
-## Result format
-
-Return compact structured results:
-- `ok`
-- `resource_id`
-- `summary`
-- `changes` (only when relevant)
-- `warnings`
-- `next_action` (optional)
-
-Do not return raw stack traces, full logs, API tokens, environment variables, or complete API responses by default.
+Approval flow: a change call returns `approval_url` and a preview; the user approves; the agent repeats the same call with `approval_id`.

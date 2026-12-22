@@ -1,0 +1,11 @@
+services:
+  pelican-mcp:
+    build: .
+    image: pelican-mcp-universal:0.1.0
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:3000" # put a TLS reverse proxy in front before exposing it
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

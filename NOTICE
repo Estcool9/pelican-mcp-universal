@@ -1,0 +1,12 @@
+Pelican MCP Universal
+
+packages/mcp-server/src/api.ts is adapted from NYSebizo/pelican-mcp
+(https://github.com/NYSebizo/pelican-mcp), MIT, Copyright (c) 2026 AJXD2.
+
+packages/pelican-bridge is licensed under GPL-3.0 (see its LICENSE): it runs
+inside the Panel next to the plugins of pelican/plugins (GPL-3.0, by their
+respective authors) and its Minecraft Modrinth adapter follows the install and
+update steps of that plugin's own page. Everything else in this repository is
+MIT (see LICENSE).
+
+This project is not affiliated with or endorsed by the Pelican project.

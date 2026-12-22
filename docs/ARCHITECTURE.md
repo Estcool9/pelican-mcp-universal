@@ -1,41 +1,25 @@
 # Architecture
 
-## Components
+```
+MCP client --stdio / HTTP+bearer--> mcp-server --Client API (+ optional Application API)--> Pelican Panel
+                                                \--/api/client/mcp-bridge--> MCP Bridge --> installed plugins
+```
 
-1. **MCP core** — transport, authentication, validation, structured errors, tool registration.
-2. **Pelican API adapter** — API Client and API Application adapters with explicit capability/permission boundaries.
-3. **Wings adapter** — console WebSocket and supported runtime operations. Never expose a raw unrestricted shell.
-4. **Workflow layer** — compact task-level tools that orchestrate multiple API calls and return concise summaries.
-5. **Minecraft integration** — a provider interface with a preferred Pelican Modrinth companion-plugin provider and a fallback direct Modrinth provider.
-6. **Capability discovery** — detects Panel version, API support, installed companion-plugin version/features, and enabled tool groups.
+- The MCP server holds no Panel logic and needs only HTTPS access to the Panel. Wings is never contacted directly.
+- The Bridge reuses the Panel's client API middleware (key authentication, server access, rate limit), permissions and activity log. It calls plugin classes; it stores pending approvals in the cache and has no migrations.
+- The MCP server builds `<adapter>_read` / `<adapter>_change` tools from the Bridge's manifest.
 
-## Minecraft plugin reuse
+## Adding a plugin adapter
 
-The target Panel already has the Pelican Minecraft Modrinth plugin installed. The MCP must reuse its behavior rather than implement a second installer.
+1. Read the plugin's code at the exact version you support.
+2. Add a class in `packages/pelican-bridge/src/Adapters/` extending `Adapter`: id, plugin id, tested version range, scope, actions with validation rules and permissions.
+3. Use the plugin's public classes. If it enforces a rule only in its UI, enforce it in the adapter.
+4. Register the class in `config/mcp-bridge.php`.
+5. Add an end-to-end test (`tests/e2e`), including the disabled case.
 
-A separate MCP process cannot safely invoke an in-process PHP service class directly. Preferred integration:
-- Build a small companion Pelican plugin/bridge that exposes narrowly scoped, authenticated operations backed by the installed Minecraft Modrinth service.
-- Confirm the actual Pelican plugin routing/extension API before implementation.
-- Bridge operations should cover project search/details, compatible version resolution, install, update, and removal, subject to what the installed plugin truly supports.
-- Do not expose arbitrary PHP execution, unrestricted file access, or secrets.
-- If a supported bridge cannot be implemented, use a clearly documented provider fallback via Modrinth API plus Pelican/Wings file operations. Never claim that this fallback is using the installed plugin.
+No change to the MCP server is needed.
 
-The MCP should degrade gracefully when the companion plugin is absent: report capability unavailable and keep general Pelican administration functional.
+## Tests
 
-## Deployment
-
-- STDIO: run locally with a dedicated environment configuration.
-- HTTP: run as a separate unprivileged container and connect to Pelican over HTTPS.
-- MCPHub is an optional gateway, not a required dependency.
-- No direct database access.
-- No host root, Docker socket, Proxmox API, or unrestricted shell access.
-
-## Token efficiency
-
-- Default to a compact toolset; group tools by domain.
-- Use `discover_capabilities` to avoid asking the model to guess available operations.
-- Keep descriptions short and schemas strict.
-- Bound log output (default 100 lines; hard cap configurable).
-- Return IDs, statuses, short summaries, and explicit next steps; omit full API payloads by default.
-- Support optional detail levels: `summary` and `full`.
-- Never expose all tools from all domains if the client supports toolset filtering.
+`bun run typecheck && bun run test && bun run build`, `bash scripts/check-hub.sh`, and end to end:
+`PHP=php8.4 bash tests/e2e/run.sh <throwaway panel with composer install> <pelican/plugins clone>` (wipes that Panel's database; Wings, Modrinth and Cloudflare are local fakes).
