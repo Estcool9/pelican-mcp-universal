@@ -1,5 +1,11 @@
 # Tools
 
+## Built-in server (the plugin)
+
+The [plugin README](../packages/pelican-bridge/README.md#what-an-agent-can-do) lists them. One tool per task with flat typed parameters, a fixed order, short results (last lines, 50 entries per page), and `diagnose_server` to group checks in one call. About 13 KB of schema for everything.
+
+## Standalone server
+
 Outputs are JSON, secrets masked, capped at 20 000 characters. Change tools exist only with `PELICAN_MODE=write`.
 
 | Tool | Does | Confirmation |

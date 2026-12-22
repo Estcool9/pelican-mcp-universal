@@ -6,12 +6,12 @@ Prepared: the `hub` branch (the plugin at repository root, as the Hub scans a wh
 
 1. On pelican.dev, sign in and connect GitHub.
 2. Create the plugin: title **MCP Bridge**, slug `mcp-bridge`, category *API extensions* (also *Developer tools*, *Automation*), license GPL-3.0, repository `https://github.com/Estcool9/pelican-mcp-universal`, branch `hub`, documentation: this repository's README. Free.
-3. Add screenshots on the website (the approval page).
+3. Add screenshots on the website (settings, consent, tool list, approval).
 4. Sync a version from the `hub` branch commit, then submit it for review with a changelog.
 5. Check that it appears in https://pelican.dev/plugins before saying it is published. The `update_url` answers only once the listing exists.
 
 Listing text:
 
-> Let an AI agent use your Panel plugins safely. MCP Bridge adds a small API for Pelican MCP Universal: Minecraft Modrinth, Subdomains, User Creatable Servers and more. Read-only by default; every change is approved by you in the Panel. Pair the server with one command: no Panel API key needed. No core edits, no database tables. Requires the free, open-source MCP server.
+> An MCP server built into your Panel. Connect Claude, ChatGPT or another agent with OAuth. Read-only by default; every change is approved by you in the Panel. No API key, no terminal, no extra service.
 
 CI updates the `hub` branch after a green run on `main`.

@@ -2,6 +2,7 @@
 const files = new Map<string, string>(); // "<server>:<path>" -> content
 let log: { method: string; path: string; body: string }[] = [];
 const records = new Map<string, unknown>();
+const consoles = new Map<string, string[]>();
 
 const version = (id: string, number: string, date: string, loaders = ["paper"]) => ({
   id, project_id: "AABBCCDD", version_number: number, version_type: "release", date_published: date,
@@ -62,11 +63,27 @@ export function startFakes(port = 8390) {
         if (rest === "/files/list-directory") {
           const dir = norm(url.searchParams.get("directory") ?? "");
           const prefix = `${uuid}:${dir ? dir.replace(/\/$/, "") + "/" : ""}`;
-          return json([...files.keys()].filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes("/")).map((k) => ({ name: k.slice(prefix.length), size: files.get(k)!.length, file: true, directory: false, symlink: false, mode: "-rw-r--r--", mode_bits: "0644", mime: "text/plain", created: "2026-01-01T00:00:00Z", modified: "2026-01-01T00:00:00Z" })));
+          const found = new Map<string, { size: number; directory: boolean }>();
+          for (const [k, content] of files) {
+            if (!k.startsWith(prefix)) continue;
+            const [name, ...deeper] = k.slice(prefix.length).split("/");
+            found.set(name!, deeper.length ? { size: 4096, directory: true } : { size: content.length, directory: false });
+          }
+          return json([...found].map(([name, e]) => ({ name, size: e.size, file: !e.directory, directory: e.directory, symlink: false, mode: "-rw-r--r--", mode_bits: "0644", mime: "text/plain", created: "2026-01-01T00:00:00Z", modified: "2026-01-01T00:00:00Z" })));
         }
         if (rest === "/files/contents") {
           const content = files.get(key(url.searchParams.get("file") ?? ""));
           return content === undefined ? json({ error: "not found" }, 404) : new Response(content);
+        }
+        if (rest === "/logs") return json({ data: consoles.get(uuid) ?? ["[INFO] Starting", "[ERROR] You need to agree to the EULA in order to run the server.", "rcon.password=hunter2-console"] });
+        if (rest === "/commands") consoles.set(uuid, [...(consoles.get(uuid) ?? []), `> ${JSON.parse(body).commands[0]}`]);
+        if (rest === "/files/rename") {
+          const { root, files: moves } = JSON.parse(body);
+          for (const { from, to } of moves) {
+            const source = key(`${root}/${from}`);
+            files.set(key(`${root}/${to}`), files.get(source)!);
+            files.delete(source);
+          }
         }
         if (rest === "/files/write") files.set(key(url.searchParams.get("file") ?? ""), body);
         if (rest === "/files/pull") {
