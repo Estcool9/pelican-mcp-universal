@@ -7,6 +7,9 @@ The end-to-end suite uses a disposable real Pelican Panel checkout and real plug
 | 1.0.0-rc.4 | 1.1.3 | 1.0.3 | 1.0.0 | 1.3.0 | 1.1.2 | Passed on 2026-12-22 |
 | 1.0.0-rc.4 | 1.1.3 | 1.0.3 | 1.0.0 | 1.4.1 | 1.2.0 | Added to CI matrix; pending |
 | 1.0.0-rc.5 | 1.1.3 | 1.0.3 | 1.0.0 | 1.4.1 | 1.2.0 | Passed on 2026-12-22 |
+| 1.0.0 | 1.1.3 | 1.0.3 | 1.0.0 | 1.4.1 | 1.2.0 | Passed on 2026-12-22, in CI matrix |
+
+Reproduce: `bash tests/e2e/run.sh <panel v1.0.0 checkout with vendor/> <pelican/plugins clone> bfe772fd753759e67635f395564c80a1def32c53` (PHP 8.4, Bun, sqlite3).
 
 The rc.4 + latest-plugin row is the currently reported homelab combination and is tested separately; a successful rc.5 run does not imply rc.4 compatibility.
 

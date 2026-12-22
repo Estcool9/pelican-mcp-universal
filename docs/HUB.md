@@ -12,6 +12,6 @@ Prepared: the `hub` branch (the plugin at repository root, as the Hub scans a wh
 
 Listing text:
 
-> Let an AI agent use your Panel plugins safely. MCP Bridge adds a small API for Pelican MCP Universal: Minecraft Modrinth, Subdomains, User Creatable Servers and more. Read-only by default; every change is approved by you in the Panel. No core edits, no database tables. Requires the free, open-source MCP server.
+> Let an AI agent use your Panel plugins safely. MCP Bridge adds a small API for Pelican MCP Universal: Minecraft Modrinth, Subdomains, User Creatable Servers and more. Read-only by default; every change is approved by you in the Panel. Pair the server with one command: no Panel API key needed. No core edits, no database tables. Requires the free, open-source MCP server.
 
 CI updates the `hub` branch after a green run on `main`.
