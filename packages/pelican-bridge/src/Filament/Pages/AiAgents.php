@@ -83,6 +83,12 @@ class AiAgents extends Page
         Notification::make()->title('Access revoked')->success()->send();
     }
 
+    public function revokeAll(): void
+    {
+        Grant::where('user_id', user()->id)->delete();
+        Notification::make()->title('All your applications are disconnected')->success()->send();
+    }
+
     public function unpair(string $name): void
     {
         abort_unless(user()->isRootAdmin(), 403);

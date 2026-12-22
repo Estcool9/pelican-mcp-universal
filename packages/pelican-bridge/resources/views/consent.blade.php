@@ -41,7 +41,7 @@
         <input type="hidden" name="request" value="{{ $id }}">
         <div class="card">
             <h2>Servers</h2>
-            <label><input type="checkbox" name="all_servers" value="1" id="all-servers"> <span><strong>All my servers</strong>, including ones created later</span></label>
+            <label><input type="checkbox" name="all_servers" value="1" id="all-servers"> <span><strong>All current and future servers</strong></span></label>
             <div class="grid" id="server-list">
                 @forelse ($servers as $server)
                     <label><input type="checkbox" name="servers[]" value="{{ $server->uuid }}"> <span>{{ $server->name }}</span></label>
@@ -78,7 +78,8 @@
 <script>
     const all = document.getElementById('all-servers');
     const sync = () => {
-        if (all) document.getElementById('server-list').hidden = all.checked;
+        // Show what the choice means; the server stores "all", not this list.
+        document.querySelectorAll('#server-list input').forEach((box) => { box.disabled = !!all?.checked; if (box.disabled) box.checked = true; });
         document.querySelectorAll('details').forEach((d) => d.querySelector('.count').textContent = `(${d.querySelectorAll('input:checked').length}/${d.querySelectorAll('input').length})`);
     };
     document.querySelectorAll('[data-all]').forEach((button) => button.addEventListener('click', () => {

@@ -50,6 +50,9 @@
                     </div>
                     <x-filament::button color="danger" size="sm" wire:click="revoke({{ $grant->id }})" wire:confirm="Revoke this application now?">Revoke</x-filament::button>
                 </div>
+                @if ($loop->last)
+                    <x-filament::button color="danger" outlined size="sm" wire:click="revokeAll" wire:confirm="Disconnect every application of your account?">Disconnect all my apps</x-filament::button>
+                @endif
             @empty
                 <p>No application is connected.</p>
             @endforelse
