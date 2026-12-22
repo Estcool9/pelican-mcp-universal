@@ -12,7 +12,9 @@ An MCP server built into your Pelican Panel. Connect Claude, ChatGPT or another 
    - Claude Code: `claude mcp add --transport http pelican https://<your panel>/mcp`
 4. Your browser opens: sign in to Pelican, choose the servers (or all of them, including future ones) and permissions, authorize. An administrator can also allow agents to create servers past a node's declared limits (off by default).
 
-Under **AI agents**, you can turn on automatic approval for one application (off by default). It covers creating, starting, stopping and restarting servers, changing files and installing plugins. Everything else, including deleting, renaming, reinstalling, killing and console commands still ask. The history offers **Undo** for file changes.
+Under **AI agents**, you can turn on automatic approval for one application (off by default). It covers creating, configuring, starting and stopping servers, changing and renaming files, creating databases and backups, and installing or updating plugins. Everything else, including deleting, reinstalling, killing and console commands still ask. The history offers **Undo** for file changes.
+
+Secrets stay in the Panel: in a file, an agent writes `{{shared_secret}}` (Velocity forwarding) or `{{db_password:<database>}}` and the value is filled in when the file is written. It is masked when read back.
 5. When the agent asks for a change, approve or deny it on the same **AI agents (MCP)** page.
 
 The page warns you if something is wrong (HTTP instead of HTTPS, reverse proxy not trusted, plugin tables missing). Behind a reverse proxy, add it under Admin > Settings > Trusted proxies.
@@ -34,6 +36,7 @@ Claude and ChatGPT connect from their own cloud, so the Panel must be reachable 
 | Configuration | `update_server` (name, description, startup variables), `set_server_limits` (administrators) | yes |
 | Creation and installation | `list_deploy_options`, `create_server`, `reinstall_server`, `delete_server` | changes yes |
 | Backups | `list_backups`, `create_backup` | creation yes |
+| Databases | `list_databases`, `create_database` (the password is never shown to the agent) | creation yes |
 
 An application only sees the tools you granted and your Panel account allows. A server it creates is added to its server list; you are told so before approving.
 
@@ -64,7 +67,7 @@ A plugin that is absent or disabled is not offered. An untested newer version is
 
 - Text files up to 256 KB; binary files cannot be read or written. Masked secrets cannot be copied into a new content: edit the other lines.
 - No nodes, allocations, firewall or host configuration: an administrator adds them.
-- Schedules, databases, restoring backups and installing Panel plugins are not covered.
+- Schedules, restoring backups, deleting databases and installing Panel plugins are not covered.
 - A server still installing, or whose install failed, keeps its files closed (as in the Panel); its status and install log stay readable.
 - The Panel URL must be the root of a host, not a sub-folder.
 - OAuth clients register dynamically (DCR). Client ID Metadata Documents are not supported.
