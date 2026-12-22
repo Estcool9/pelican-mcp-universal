@@ -7,11 +7,16 @@ use App\Models\Server;
 use App\Models\User;
 use Estcool9\McpBridge\Adapters\Adapter;
 use Estcool9\McpBridge\Adapters\Core;
+use Estcool9\McpBridge\Adapters\Files;
+use Estcool9\McpBridge\Models\Grant;
 use Illuminate\Support\Facades\Validator;
 
 /** The one path to an adapter action, shared by the bridge API and the MCP endpoint. */
 class Gateway
 {
+    /** What an application with automatic approval may do without asking. Everything else still waits. */
+    private const AUTOMATIC = ['core.create', 'core.start', 'core.stop', 'core.restart', 'core.file_write', 'modrinth.install'];
+
     public function __construct(private Approvals $approvals) {}
 
     /** @return Adapter[] */
@@ -81,20 +86,53 @@ class Gateway
         if (!$approvalId) {
             $plan = $adapter->preview($name, $params, $user, $server);
 
-            return ['pending' => $this->approvals->create($user->id, $server?->uuid, $full, $params, $plan['params'], $plan['preview'], $agent, $agentName)];
+            if ($agent === null || !in_array($full, self::AUTOMATIC, true) || !Grant::whereKey($agent)->value('auto_approve')) {
+                return ['pending' => $this->approvals->create($user->id, $server?->uuid, $full, $params, $plan['params'], $plan['preview'], $agent, $agentName)];
+            }
+            $approval = ['id' => 'automatic'] + $plan;
+        } else {
+            $approval = $this->approvals->consume($approvalId, $user->id, $server?->uuid, $full, $params, $agent);
         }
-
-        $approval = $this->approvals->consume($approvalId, $user->id, $server?->uuid, $full, $params, $agent);
         $result = $adapter->run($name, $approval['params'], $user, $server);
         // A deleted server cannot be the subject of its own log line.
-        $this->audit($full, $server?->exists ? $server : null, $approval);
+        $this->audit($full, $server?->exists ? $server : null, $approval, $result);
 
         return ['result' => $result];
     }
 
-    public function audit(string $action, ?Server $server, array $approval): void
+    /**
+     * Puts a file back the way it was before one change in the history, with the user's own permissions.
+     *
+     * @param  string[]  $undo  as recorded by audit()
+     */
+    public function undo(array $undo, User $user, Server $server): void
     {
-        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', Text::short($approval['preview'] ?: $approval['params']))->property('approval', $approval['id']);
+        [$kind, $from] = $undo;
+        $files = app(Files::class);
+        [$name, $params] = match ($kind) {
+            'restore' => ['file_write', ['path' => $undo[2], 'content' => $files->raw($server, $from)]],
+            'remove' => ['file_delete', ['path' => $from]],
+            'move' => ['file_rename', ['path' => $from, 'to' => $undo[2]]],
+        };
+        if (!$this->permitted($user, app(Core::class)->actions()[$name], $server)) {
+            throw new Refused('You do not have the server permissions this needs.', 403);
+        }
+        $plan = $files->preview($name, $params, $user, $server);
+        $this->audit("core.$name", $server, ['id' => 'undo'] + $plan, $files->run($name, $plan['params'], $server));
+    }
+
+    public function audit(string $action, ?Server $server, array $approval, array $result = []): void
+    {
+        $path = fn (string $key) => ltrim($result[$key], '/');
+        $undo = match (true) {
+            $action === 'core.file_write' && isset($result['previous_version']) => ['restore', $path('previous_version'), $path('written')],
+            $action === 'core.file_write' && isset($result['written']) => ['remove', $path('written')],
+            $action === 'core.file_delete' && isset($result['recover_from']) => ['move', $path('recover_from'), $path('deleted')],
+            $action === 'core.file_rename' && isset($result['renamed']) => ['move', $path('to'), $path('renamed')],
+            default => null,
+        };
+        $log = Activity::event('mcp-bridge:' . str_replace('.', '-', $action))->property('params', Text::short($approval['preview'] ?: $approval['params']))->property('approval', $approval['id'])
+            ->property('server', $server?->uuid)->property('undo', $undo);
         ($server ? $log->subject($server) : $log)->log();
     }
 }

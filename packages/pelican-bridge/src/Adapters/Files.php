@@ -33,6 +33,14 @@ class Files
         };
     }
 
+    /** The unmasked content of a kept version, to put it back. */
+    public function raw(Server $server, string $path): string
+    {
+        $entry = $this->entry($server, $path) ?? throw new Refused("The kept version /$path is gone.", 404);
+
+        return $this->content($server, $path, $entry);
+    }
+
     /** Checks a change and describes it. The result is what will be executed after approval. */
     public function preview(string $action, array $params, User $user, Server $server): array
     {

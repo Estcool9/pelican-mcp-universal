@@ -28,7 +28,7 @@ class Grant extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['servers' => 'array', 'actions' => 'array', 'access_expires_at' => 'datetime', 'expires_at' => 'datetime', 'last_used_at' => 'datetime'];
+    protected $casts = ['auto_approve' => 'boolean', 'servers' => 'array', 'actions' => 'array', 'access_expires_at' => 'datetime', 'expires_at' => 'datetime', 'last_used_at' => 'datetime'];
 
     public function client(): BelongsTo
     {
