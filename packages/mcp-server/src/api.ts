@@ -29,6 +29,8 @@ export class Api {
   constructor(private readonly config: Config) {}
 
   async request(method: string, path: string, options: { body?: unknown; raw?: string; application?: boolean } = {}): Promise<any> {
+    // The bridge credential only ever goes to bridge routes.
+    if (this.config.paired && !path.startsWith("/mcp-bridge")) throw new PelicanError(0, "Not available with a bridge pairing.");
     const key = options.application ? this.config.applicationKey : this.config.clientKey;
     const headers: Record<string, string> = { Authorization: `Bearer ${key}`, Accept: "application/json" };
     let body: string | undefined = options.raw;
@@ -41,7 +43,7 @@ export class Api {
     let response: Response;
     try {
       // No redirects: the API key must only ever reach the configured Panel.
-      response = await fetch(`${this.config.url}/api/${options.application ? "application" : "client"}${path}`, { method, headers, body, redirect: "error", signal: AbortSignal.timeout(this.config.timeoutMs) });
+      response = await fetch(`${this.config.url}/api${this.config.paired ? "" : options.application ? "/application" : "/client"}${path}`, { method, headers, body, redirect: "error", signal: AbortSignal.timeout(this.config.timeoutMs) });
     } catch (error) {
       throw new PelicanError(0, `Could not reach the Panel (${(error as Error).name}).`);
     }

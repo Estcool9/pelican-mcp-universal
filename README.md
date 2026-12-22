@@ -7,7 +7,9 @@ Let an AI agent (Claude, Cursor, any MCP client) look after your [Pelican](https
 | [`packages/mcp-server`](packages/mcp-server) | MCP server (stdio or authenticated Streamable HTTP) | MIT |
 | [`packages/pelican-bridge`](packages/pelican-bridge) | "MCP Bridge", an optional Pelican plugin that exposes your installed plugins | GPL-3.0 |
 
-Status: 0.1.0. The Bridge is **not yet published on the Pelican Hub**.
+Status: 0.2.0. The Bridge is **not yet published on the Pelican Hub**.
+
+Recommended setup: [pair the server with the Bridge](docs/SECURITY.md#bridge-pairing-recommended), so no Pelican API key is needed.
 
 ## Quick start
 
