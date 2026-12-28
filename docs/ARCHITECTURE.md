@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-AI client --HTTPS, OAuth--> Panel: /mcp (MCP Bridge) --> Gateway --> Adapters --> Pelican and installed plugins
+AI client --HTTPS, OAuth--> Panel: /mcp-bridge/mcp (MCP Bridge) --> Gateway --> Adapters --> Pelican and installed plugins
                                    /ai-agents : settings, approvals, connected apps
 
 optional: client --> packages/mcp-server --Client API / pairing--> Panel
