@@ -84,7 +84,7 @@ const text = (result: any) => {
 };
 
 const rpc = (token: string | undefined, body: unknown, headers: Record<string, string> = {}) =>
-  fetch(`${URL_}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: JSON.stringify(body) });
+  fetch(`${URL_}/mcp-bridge/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: JSON.stringify(body) });
 const ping = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
 
 /** Official SDK flow for one era: 401, discovery, registration, consent in a browser, code exchange, connect. */
@@ -93,13 +93,13 @@ async function connect(kind: "legacy" | "modern", user: string, servers: string[
   const make = () => {
     const client: any = kind === "modern" ? new Client({ name: "modern", version: "1" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } }) : new LegacyClient({ name: "legacy", version: "1" });
     const Transport: any = kind === "modern" ? StreamableHTTPClientTransport : LegacyTransport;
-    return { client, transport: new Transport(new URL(`${URL_}/mcp`), { authProvider: auth.provider }) };
+    return { client, transport: new Transport(new URL(`${URL_}/mcp-bridge/mcp`), { authProvider: auth.provider }) };
   };
   const first = make();
   await first.client.connect(first.transport).catch(() => {});
   expect(auth.authorize, "the SDK should ask for a browser sign in").toBeDefined();
   expect(auth.authorize.searchParams.get("code_challenge_method")).toBe("S256");
-  expect(auth.authorize.searchParams.get("resource")).toBe(`${URL_}/mcp`);
+  expect(auth.authorize.searchParams.get("resource")).toBe(`${URL_}/mcp-bridge/mcp`);
   const web = await browser(user);
   const { back, names, offered } = await web.consent(auth.authorize, (all) => servers.map((s) => (s === "*" ? s : all.get(s)!)), actions);
   expect(back.searchParams.get("iss")).toBe(`${URL_}/mcp-bridge`);
@@ -133,10 +133,12 @@ test("closed until the administrator enables it", async () => {
   enable(true, []);
   const res = await rpc(undefined, ping);
   expect(res.status).toBe(401);
-  expect(res.headers.get("www-authenticate")).toContain(`resource_metadata="${URL_}/.well-known/oauth-protected-resource/mcp"`);
+  expect(res.headers.get("www-authenticate")).toContain(`resource_metadata="${URL_}/.well-known/oauth-protected-resource/mcp-bridge/mcp"`);
   expect((await rpc("nope", ping)).status).toBe(401);
   expect((await rpc("nope", ping, { origin: "http://evil.example" })).status).toBe(403);
-  expect((await fetch(`${URL_}/mcp`)).status).toBe(405);
+  expect((await fetch(`${URL_}/mcp-bridge/mcp`)).status).toBe(405);
+  // The Panel's own MCP server gets /mcp: the plugin must not answer there.
+  expect((await fetch(`${URL_}/mcp`, { method: "POST" })).status).toBe(404);
 });
 
 test("the settings page renders for a user and for an administrator", async () => {
@@ -144,7 +146,7 @@ test("the settings page renders for a user and for an administrator", async () =
     const res = await (await browser(user)).go("/ai-agents");
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain(`${URL_}/mcp`);
+    expect(html).toContain(`${URL_}/mcp-bridge/mcp`);
     expect(html.includes("Permissions (administrator)")).toBe(admin);
   }
 });

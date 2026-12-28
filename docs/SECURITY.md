@@ -1,6 +1,6 @@
 # Security
 
-## Built-in server (MCP Bridge, `/mcp`)
+## Built-in server (MCP Bridge, `/mcp-bridge/mcp`)
 
 - Disabled until the administrator enables it; no write action allowed until ticked.
 - OAuth sign-in in the Panel's own session, with its two-factor requirement. The user picks servers and actions per application.

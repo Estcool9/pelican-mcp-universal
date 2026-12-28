@@ -77,12 +77,13 @@ class McpBridgeServiceProvider extends ServiceProvider
 
         // The MCP endpoint and OAuth: no session and no cookie, every credential is in the request.
         Route::middleware('throttle:mcp-bridge-mcp')->group(function () {
-            Route::post('/mcp', McpController::class);
+            // Not /mcp: that address is left to the Panel's own MCP server.
+            Route::post('mcp-bridge/mcp', McpController::class);
             // Stateless server: no event stream to open, no session to end.
-            Route::match(['get', 'delete'], '/mcp', fn () => response('', 405, ['Allow' => 'POST']));
+            Route::match(['get', 'delete'], 'mcp-bridge/mcp', fn () => response('', 405, ['Allow' => 'POST']));
         });
         Route::middleware('throttle:mcp-bridge-oauth')->group(function () {
-            Route::get('.well-known/oauth-protected-resource/mcp', [OAuthController::class, 'resource']);
+            Route::get('.well-known/oauth-protected-resource/mcp-bridge/mcp', [OAuthController::class, 'resource']);
             // RFC 8414 and the OpenID form clients also try, for an issuer with a path.
             Route::get('.well-known/oauth-authorization-server/mcp-bridge', [OAuthController::class, 'server']);
             Route::get('.well-known/openid-configuration/mcp-bridge', [OAuthController::class, 'server']);

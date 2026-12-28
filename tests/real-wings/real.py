@@ -70,7 +70,7 @@ class Agent:
         self.bytes = 0
 
     def rpc(self, method, params=None):
-        s, body = http(BASE + "/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}).encode(),
+        s, body = http(BASE + "/mcp-bridge/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}).encode(),
                        {"Content-Type": "application/json", "Authorization": "Bearer " + self.token, "Accept": "application/json, text/event-stream"})
         return s, json.loads(body)
 
