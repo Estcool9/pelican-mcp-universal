@@ -15,7 +15,7 @@ class Urls
 
     public static function mcp(): string
     {
-        return self::base() . '/mcp';
+        return self::base() . '/mcp-bridge/mcp';
     }
 
     public static function issuer(): string
@@ -25,6 +25,6 @@ class Urls
 
     public static function resourceMetadata(): string
     {
-        return self::base() . '/.well-known/oauth-protected-resource/mcp';
+        return self::base() . '/.well-known/oauth-protected-resource/mcp-bridge/mcp';
     }
 }
